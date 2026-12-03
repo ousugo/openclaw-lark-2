@@ -84,9 +84,33 @@ class StreamingCardController {
     }
     needsFooterMetrics() {
         const footer = this.deps.resolvedFooter;
-        return footer.tokens || footer.cache || footer.context || footer.model;
+        return footer.tokens || footer.cache || footer.context || footer.model || footer.provider;
     }
     async getFooterSessionMetrics() {
+        const { resolvedFooter: footer, agentId, sessionKey, cfg } = this.deps;
+        const detail = footer.tokens || footer.cache || footer.model || footer.provider
+            ? this.getTranscriptFooterMetrics() : undefined;
+        if (!footer.context) return detail;
+        try {
+            // The session store owns context occupancy. A transcript usage row can
+            // be a tool/command placeholder, and model catalog limits may differ.
+            const { getSessionEntryAsync, resolveStorePath } = require('openclaw/plugin-sdk/session-store-runtime');
+            const entry = await getSessionEntryAsync({
+                agentId, sessionKey, storePath: resolveStorePath(cfg.session?.store, { agentId }),
+                readConsistency: 'latest', hydrateSkillPromptRefs: false,
+            });
+            return {
+                ...detail,
+                totalTokens: entry?.totalTokens,
+                totalTokensFresh: entry?.totalTokensFresh,
+                contextTokens: entry?.contextTokens,
+            };
+        } catch (err) {
+            log.debug('context usage unavailable', { error: String(err) });
+            return detail;
+        }
+    }
+    getTranscriptFooterMetrics() {
         try {
             const runtime = lark_client_1.LarkClient.runtime;
             if (!runtime)
@@ -116,15 +140,10 @@ class StreamingCardController {
                     outputTokens: typeof u.output === 'number' ? u.output : undefined,
                     cacheRead: typeof u.cacheRead === 'number' ? u.cacheRead : undefined,
                     cacheWrite: typeof u.cacheWrite === 'number' ? u.cacheWrite : undefined,
-                    totalTokens: typeof u.totalTokens === 'number' ? u.totalTokens : undefined,
                     model: typeof msg.model === 'string' ? msg.model : undefined,
                     provider: typeof msg.provider === 'string' ? msg.provider : undefined,
                     agentId,
                 };
-                // Best-effort context window from the model catalog in cfg.
-                const ctxWindow = this.resolveContextWindow(msg.provider, msg.model);
-                if (ctxWindow != null)
-                    metrics.contextTokens = ctxWindow;
                 log.debug('footer metrics lookup: found usage from agent transcript sqlite', {
                     sessionKey: this.deps.sessionKey,
                     agentId,
@@ -137,20 +156,6 @@ class StreamingCardController {
         }
         catch (err) {
             log.warn('footer metrics lookup failed', { error: String(err), sessionKey: this.deps.sessionKey });
-            return undefined;
-        }
-    }
-    /** Resolve a model's context window from cfg.models.providers. */
-    resolveContextWindow(provider, model) {
-        try {
-            const providers = this.deps.cfg?.models?.providers ?? {};
-            const pcfg = providers[provider];
-            if (!pcfg || !Array.isArray(pcfg.models))
-                return undefined;
-            const found = pcfg.models.find((m) => m && m.id === model);
-            return typeof found?.contextWindow === 'number' ? found.contextWindow : undefined;
-        }
-        catch {
             return undefined;
         }
     }

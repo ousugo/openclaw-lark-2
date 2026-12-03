@@ -11,8 +11,7 @@ import type { FeishuFooterConfig } from './types';
 /**
  * The default footer configuration.
  *
- * By default all metadata items are hidden — neither status text
- * ("已完成" / "出错" / "已停止") nor elapsed time are shown.
+ * Only the current context percentage is shown by default.
  */
 export declare const DEFAULT_FOOTER_CONFIG: Required<FeishuFooterConfig>;
 /**

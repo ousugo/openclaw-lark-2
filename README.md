@@ -40,7 +40,9 @@
 
 ---
 
-## 本 Fork：回复身份脚注
+## 本 Fork：回复页脚
+
+最终流式回复卡默认显示当前会话已用上下文占有效窗口的百分比（如 `11%`）。启用身份脚注时，百分比追加在同一行。没有新鲜用量或有效窗口时不显示；设置 `channels.feishu.footer.context: false` 可关闭。
 
 设置 `channels.feishu.footer.runtimeIdentity: true`，即可在最终流式卡片底部显示
 `Agent: … | Model: … | Provider: …`。默认关闭。身份来自当前回复；尚未选定模型时省略相应字段。工具步骤仍更新在原卡片上。

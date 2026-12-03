@@ -252,7 +252,7 @@ function formatFooterRuntimeSegments(params) {
             primaryEn.push(provider);
         }
     }
-    // --- Detail line: tokens, cache, context ---
+    // --- Detail line: tokens, cache ---
     if (footer?.tokens && metrics) {
         const inTokens = typeof metrics.inputTokens === 'number' ? Math.max(0, metrics.inputTokens) : undefined;
         const outTokens = typeof metrics.outputTokens === 'number' ? Math.max(0, metrics.outputTokens) : undefined;
@@ -274,19 +274,6 @@ function formatFooterRuntimeSegments(params) {
             const right = compactNumber(write);
             detailZh.push(`缓存 ${left}/${right} (${hit}%)`);
             detailEn.push(`Cache ${left}/${right} (${hit}%)`);
-        }
-    }
-    if (footer?.context && metrics) {
-        const freshTotal = metrics.totalTokensFresh === false ? undefined : metrics.totalTokens;
-        const total = typeof freshTotal === 'number' ? Math.max(0, freshTotal) : undefined;
-        const ctx = typeof metrics.contextTokens === 'number' ? Math.max(0, metrics.contextTokens) : undefined;
-        if (total != null && ctx != null) {
-            const totalLabel = compactNumber(total);
-            const ctxLabel = compactNumber(ctx);
-            const pct = ctx > 0 ? Math.round((total / ctx) * 100) : 0;
-            const pctLabel = `${pct}%`;
-            detailZh.push(`上下文 ${totalLabel}/${ctxLabel} (${pctLabel})`);
-            detailEn.push(`Context ${totalLabel}/${ctxLabel} (${pctLabel})`);
         }
     }
     return { primaryZh, primaryEn, detailZh, detailEn };
@@ -437,7 +424,7 @@ function buildCompleteCard(params) {
     });
     // Footer meta-info: split into two lines for readability.
     // Line 1 (primary): status · elapsed · model
-    // Line 2 (detail):  tokens · cache · context
+    // Line 2 (detail):  tokens · cache
     const fp = formatFooterRuntimeSegments({
         footer,
         metrics: footerMetrics,
@@ -454,6 +441,19 @@ function buildCompleteCard(params) {
         if (line) {
             footerZhLines.push(line);
             footerEnLines.push(line);
+        }
+    }
+    const used = footerMetrics?.totalTokens;
+    const capacity = footerMetrics?.contextTokens;
+    if (footer?.context && footerMetrics?.totalTokensFresh === true &&
+        Number.isFinite(used) && used >= 0 && Number.isFinite(capacity) && capacity > 0) {
+        const pct = `${Math.round((used / capacity) * 100)}%`;
+        if (footerZhLines.length) {
+            footerZhLines[0] += ` · ${pct}`;
+            footerEnLines[0] += ` · ${pct}`;
+        } else {
+            fp.primaryZh.push(pct);
+            fp.primaryEn.push(pct);
         }
     }
     if (fp.primaryZh.length > 0) {

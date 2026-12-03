@@ -38,6 +38,7 @@ export declare class StreamingCardController {
     private elapsed;
     private needsFooterMetrics;
     private getFooterSessionMetrics;
+    private getTranscriptFooterMetrics;
     constructor(deps: StreamingCardDeps);
     get cardMessageId(): string | null;
     get isTerminalPhase(): boolean;
