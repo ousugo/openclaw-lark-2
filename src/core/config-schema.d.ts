@@ -215,6 +215,7 @@ export declare const FeishuAccountConfigSchema: z.ZodObject<{
         okr: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>>;
     footer: z.ZodOptional<z.ZodObject<{
+        runtimeIdentity: z.ZodOptional<z.ZodBoolean>;
         status: z.ZodOptional<z.ZodBoolean>;
         elapsed: z.ZodOptional<z.ZodBoolean>;
         tokens: z.ZodOptional<z.ZodBoolean>;
@@ -409,6 +410,7 @@ export declare const FeishuConfigSchema: z.ZodObject<{
         okr: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strip>>;
     footer: z.ZodOptional<z.ZodObject<{
+        runtimeIdentity: z.ZodOptional<z.ZodBoolean>;
         status: z.ZodOptional<z.ZodBoolean>;
         elapsed: z.ZodOptional<z.ZodBoolean>;
         tokens: z.ZodOptional<z.ZodBoolean>;
@@ -602,6 +604,7 @@ export declare const FeishuConfigSchema: z.ZodObject<{
             okr: z.ZodOptional<z.ZodBoolean>;
         }, z.core.$strip>>;
         footer: z.ZodOptional<z.ZodObject<{
+            runtimeIdentity: z.ZodOptional<z.ZodBoolean>;
             status: z.ZodOptional<z.ZodBoolean>;
             elapsed: z.ZodOptional<z.ZodBoolean>;
             tokens: z.ZodOptional<z.ZodBoolean>;

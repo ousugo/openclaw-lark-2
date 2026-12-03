@@ -39,6 +39,7 @@ export interface FeishuToolsConfig {
 }
 /** Per-feature toggles for card footer metadata visibility. */
 export interface FeishuFooterConfig {
+    runtimeIdentity?: boolean;
     status?: boolean;
     elapsed?: boolean;
     tokens?: boolean;

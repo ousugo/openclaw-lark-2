@@ -78,6 +78,7 @@ const FeishuToolsFlagSchema = zod_1.z
     .optional();
 const FeishuFooterSchema = zod_1.z
     .object({
+    runtimeIdentity: zod_1.z.boolean().optional(),
     status: zod_1.z.boolean().optional(),
     elapsed: zod_1.z.boolean().optional(),
     tokens: zod_1.z.boolean().optional(),

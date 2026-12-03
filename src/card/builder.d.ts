@@ -7,7 +7,7 @@
  * Provides utilities to construct Feishu Interactive Message Cards for
  * different agent response states (thinking, streaming, complete, confirm).
  */
-import type { FooterSessionMetrics } from './reply-dispatcher-types';
+import type { FooterSessionMetrics, RuntimeIdentity } from './reply-dispatcher-types';
 import { type ToolUseDisplayStep } from './tool-use-display';
 /**
  * Element ID used for the streaming text area in cards. The CardKit
@@ -128,6 +128,7 @@ export declare function buildCardContent(state: CardState, data?: {
     isError?: boolean;
     isAborted?: boolean;
     footer?: {
+        runtimeIdentity?: boolean;
         status?: boolean;
         elapsed?: boolean;
         tokens?: boolean;
@@ -135,6 +136,7 @@ export declare function buildCardContent(state: CardState, data?: {
         context?: boolean;
         model?: boolean;
     };
+    runtimeIdentity?: RuntimeIdentity;
     footerMetrics?: FooterSessionMetrics;
 }): FeishuCard;
 /**

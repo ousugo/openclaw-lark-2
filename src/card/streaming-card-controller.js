@@ -543,6 +543,7 @@ class StreamingCardController {
                     elapsedMs: this.elapsed(),
                     isError: true,
                     footer: this.deps.resolvedFooter,
+                    runtimeIdentity: this.deps.runtimeIdentity,
                     footerMetrics,
                 });
                 if (errorEffectiveCardId) {
@@ -635,6 +636,7 @@ class StreamingCardController {
                     showToolUse: this.deps.toolUseDisplay.showToolUse,
                     elapsedMs: this.elapsed(),
                     footer: this.deps.resolvedFooter,
+                    runtimeIdentity: this.deps.runtimeIdentity,
                     footerMetrics,
                 });
                 if (idleEffectiveCardId) {
@@ -783,6 +785,7 @@ class StreamingCardController {
                 elapsedMs,
                 isAborted: true,
                 footer: this.deps.resolvedFooter,
+                runtimeIdentity: this.deps.runtimeIdentity,
                 footerMetrics,
             });
             if (effectiveCardId) {

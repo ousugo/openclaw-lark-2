@@ -322,6 +322,7 @@ function buildCardContent(state, data = {}) {
                 showToolUse: data.showToolUse,
                 isAborted: data.isAborted,
                 footer: data.footer,
+                runtimeIdentity: data.runtimeIdentity,
                 footerMetrics: data.footerMetrics,
             });
         case 'confirm':
@@ -446,6 +447,15 @@ function buildCompleteCard(params) {
     });
     const footerZhLines = [];
     const footerEnLines = [];
+    if (footer?.runtimeIdentity && params.runtimeIdentity) {
+        const { agentId, model, provider } = params.runtimeIdentity;
+        const line = [agentId && `Agent: ${agentId}`, model && `Model: ${model}`, provider && `Provider: ${provider}`]
+            .filter(Boolean).join(' | ');
+        if (line) {
+            footerZhLines.push(line);
+            footerEnLines.push(line);
+        }
+    }
     if (fp.primaryZh.length > 0) {
         footerZhLines.push(fp.primaryZh.join(' · '));
         footerEnLines.push(fp.primaryEn.join(' · '));

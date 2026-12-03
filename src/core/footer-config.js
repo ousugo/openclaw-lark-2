@@ -21,6 +21,7 @@ exports.resolveFooterConfig = resolveFooterConfig;
  * ("已完成" / "出错" / "已停止") nor elapsed time are shown.
  */
 exports.DEFAULT_FOOTER_CONFIG = {
+    runtimeIdentity: false,
     status: false,
     elapsed: false,
     tokens: false,
@@ -42,6 +43,7 @@ function resolveFooterConfig(cfg) {
     if (!cfg)
         return { ...exports.DEFAULT_FOOTER_CONFIG };
     return {
+        runtimeIdentity: cfg.runtimeIdentity ?? exports.DEFAULT_FOOTER_CONFIG.runtimeIdentity,
         status: cfg.status ?? exports.DEFAULT_FOOTER_CONFIG.status,
         elapsed: cfg.elapsed ?? exports.DEFAULT_FOOTER_CONFIG.elapsed,
         tokens: cfg.tokens ?? exports.DEFAULT_FOOTER_CONFIG.tokens,

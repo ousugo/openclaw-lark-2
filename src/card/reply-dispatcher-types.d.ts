@@ -119,7 +119,13 @@ export interface FooterSessionMetrics {
     contextTokens?: number;
     model?: string;
 }
+export interface RuntimeIdentity {
+    agentId: string;
+    model?: string;
+    provider?: string;
+}
 export interface StreamingCardDeps {
+    runtimeIdentity?: RuntimeIdentity;
     cfg: ClawdbotConfig;
     agentId: string;
     sessionKey: string;

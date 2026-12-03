@@ -97,6 +97,8 @@ function createFeishuReplyDispatcher(params) {
     // 流式模式：完整流式卡片；静态模式（群聊）：仅工具活动卡（activityOnly），
     // 展示 agent 正在调用的工具，最终回复仍走静态 deliver()。
     const enableToolActivity = Boolean(toolUseDisplay?.showToolUse);
+    // Owned by this reply: model selection may change on a fallback.
+    const runtimeIdentity = { agentId };
     const controller = useStreamingCards || enableToolActivity
         ? new streaming_card_controller_1.StreamingCardController({
             cfg,
@@ -108,6 +110,7 @@ function createFeishuReplyDispatcher(params) {
             replyInThread,
             toolUseDisplay,
             resolvedFooter,
+            runtimeIdentity,
             activityOnly: !useStreamingCards,
             deliverFallbackText,
         })
@@ -502,6 +505,8 @@ function createFeishuReplyDispatcher(params) {
                 }
                 : {}),
             onModelSelected: (ctx) => {
+                runtimeIdentity.model = ctx.model;
+                runtimeIdentity.provider = ctx.provider;
                 prefixContext.onModelSelected(ctx);
             },
             disableBlockStreaming: !enableBlockStreaming,

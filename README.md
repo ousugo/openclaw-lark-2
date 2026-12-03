@@ -40,6 +40,11 @@
 
 ---
 
+## 本 Fork：回复身份脚注
+
+设置 `channels.feishu.footer.runtimeIdentity: true`，即可在最终流式卡片底部显示
+`Agent: … | Model: … | Provider: …`。默认关闭。身份来自当前回复；尚未选定模型时省略相应字段。工具步骤仍更新在原卡片上。
+
 ## 重要通知
 
 > [!IMPORTANT]
