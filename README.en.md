@@ -622,6 +622,6 @@ The plugin is CommonJS source (`src/` + `index.js` entry) with no build step —
 
 ## Credits & License
 
-Forked from [larksuite/openclaw-lark](https://github.com/larksuite/openclaw-lark) (MIT). MIT licensed.
+ousugo maintains this fork of [Mirr0ch1/openclaw-lark-2](https://github.com/Mirr0ch1/openclaw-lark-2), which is based on [larksuite/openclaw-lark](https://github.com/larksuite/openclaw-lark). This fork retains the [MIT License](./LICENSE) and the original copyright notice.
 
 <div align="center"><sub>openclaw-lark-2 · OpenClaw 2.0 · Feishu / Lark</sub></div>

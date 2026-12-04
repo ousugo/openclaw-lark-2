@@ -606,6 +606,6 @@ npm run test:watch     # 测试监听模式
 
 ## 致谢与许可
 
-基于 [larksuite/openclaw-lark](https://github.com/larksuite/openclaw-lark)（MIT）二次开发，保留 MIT 许可。
+本项目由 ousugo 维护，直接 fork 自 [Mirr0ch1/openclaw-lark-2](https://github.com/Mirr0ch1/openclaw-lark-2)，原始项目为 [larksuite/openclaw-lark](https://github.com/larksuite/openclaw-lark)。本项目沿用 [MIT 许可证](./LICENSE)，保留原版权声明。
 
 <div align="center"><sub>openclaw-lark-2 · OpenClaw 2.0 · 飞书 / Lark</sub></div>
