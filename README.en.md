@@ -3,24 +3,20 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Mirr0ch1/openclaw-lark-2/releases/latest"><img src="https://img.shields.io/github/v/release/Mirr0ch1/openclaw-lark-2?sort=semver&style=for-the-badge&logo=github&logoColor=white&label=release" alt="Release"></a>
-  <a href="https://clawhub.ai/mirr0ch1/plugins/openclaw-lark-2"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fclawhub.ai%2Fapi%2Fv1%2Fpackages%2Fsearch%3Fq%3D%40mirr0ch1%2Fopenclaw-lark-2%26limit%3D1&query=%24.results%5B0%5D.package.stats.downloads&label=ClawHub%20downloads&style=for-the-badge&color=8A2BE2" alt="ClawHub downloads"></a>
-  <img src="https://img.shields.io/github/stars/Mirr0ch1/openclaw-lark-2?style=for-the-badge&logo=github&label=stars" alt="Stars">
-  <img src="https://img.shields.io/badge/license-MIT-2ea44f?style=for-the-badge&logo=opensourceinitiative&logoColor=white" alt="MIT license">
+  <a href="https://www.npmjs.com/package/@ousugo/openclaw-lark-2"><img src="https://img.shields.io/npm/v/@ousugo/openclaw-lark-2?style=for-the-badge&amp;logo=npm&amp;label=npm" alt="npm version"></a>
+  <a href="https://github.com/ousugo/openclaw-lark-2/stargazers"><img src="https://img.shields.io/github/stars/ousugo/openclaw-lark-2?style=for-the-badge&amp;logo=github" alt="GitHub stars"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/ousugo/openclaw-lark-2?style=for-the-badge" alt="MIT license"></a>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/OpenClaw-%E2%89%A52026.8.1-2ea44f?style=for-the-badge" alt="OpenClaw >= 2026.8.1">
   <img src="https://img.shields.io/badge/Node-22%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node 22+">
   <img src="https://img.shields.io/badge/JavaScript-CommonJS-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript">
-  <img src="https://img.shields.io/badge/domains-23-3370FF?style=for-the-badge" alt="23 domains">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/tests-547%20passed-2ea44f?style=flat-square" alt="547 tests">
-  <img src="https://img.shields.io/badge/tools-1-6e7781?style=flat-square" alt="1 tool">
+  <a href="./tests"><img src="https://img.shields.io/badge/tests-view%20suite-2ea44f?style=flat-square" alt="View this fork’s test suite"></a>
   <img src="https://img.shields.io/badge/Feishu%20%2F%20Lark-channel-3370FF?style=flat-square" alt="Feishu / Lark channel">
-  <a href="https://clawhub.ai/mirr0ch1/plugins/openclaw-lark-2"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fclawhub.ai%2Fapi%2Fv1%2Fpackages%2Fsearch%3Fq%3D%40mirr0ch1%2Fopenclaw-lark-2%26limit%3D1&query=%24.results%5B0%5D.package.stats.installs&label=ClawHub%20installs&style=flat-square&color=8A2BE2" alt="ClawHub installs"></a>
 </p>
 
 <p align="center">
