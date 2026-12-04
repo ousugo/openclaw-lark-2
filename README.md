@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://www.npmjs.com/package/@ousugo/openclaw-lark-2"><img src="https://img.shields.io/npm/v/@ousugo/openclaw-lark-2?style=for-the-badge&amp;logo=npm&amp;label=npm" alt="npm version"></a>
   <a href="https://github.com/ousugo/openclaw-lark-2/stargazers"><img src="https://img.shields.io/github/stars/ousugo/openclaw-lark-2?style=for-the-badge&amp;logo=github" alt="GitHub stars"></a>
+  <a href="https://github.com/ousugo/openclaw-lark-2/forks"><img src="https://img.shields.io/github/forks/ousugo/openclaw-lark-2?style=for-the-badge" alt="GitHub forks"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/ousugo/openclaw-lark-2?style=for-the-badge" alt="MIT license"></a>
 </p>
 
@@ -12,11 +13,14 @@
   <img src="https://img.shields.io/badge/OpenClaw-%E2%89%A52026.8.1-2ea44f?style=for-the-badge" alt="OpenClaw >= 2026.8.1">
   <img src="https://img.shields.io/badge/Node-22%2B-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node 22+">
   <img src="https://img.shields.io/badge/JavaScript-CommonJS-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript">
+  <a href="./src/larkcli/profiles.js"><img src="https://img.shields.io/badge/lark--cli%20domains-23-3370FF?style=for-the-badge" alt="23 lark-cli domains"></a>
 </p>
 
 <p align="center">
-  <a href="./tests"><img src="https://img.shields.io/badge/tests-view%20suite-2ea44f?style=flat-square" alt="View this fork’s test suite"></a>
+  <a href="./tests"><img src="https://img.shields.io/badge/tests%20%402026.12.4-553%20passed-2ea44f?style=flat-square" alt="553 tests passed for the 2026.12.4 release"></a>
+  <a href="./src/tools/auth.js"><img src="https://img.shields.io/badge/plugin%20tools-1-6e7781?style=flat-square" alt="1 plugin tool: feishu_auth"></a>
   <img src="https://img.shields.io/badge/Feishu%20%2F%20Lark-channel-3370FF?style=flat-square" alt="Feishu / Lark channel">
+  <a href="https://www.npmjs.com/package/@ousugo/openclaw-lark-2?activeTab=versions"><img src="https://img.shields.io/badge/downloads-npm%20stats-8A2BE2?style=flat-square" alt="View npm package download statistics"></a>
 </p>
 
 <p align="center">
