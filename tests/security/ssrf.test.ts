@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { mockFeishuTransport } from "./mock-feishu-transport";
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { guardedRemoteFetch, guardedFeishuFetch, fetchWithSsrFGuard } = require("../../src/core/ssrf.js");
 
@@ -45,9 +46,7 @@ describe("ssrf guard", () => {
 
   describe("guardedFeishuFetch allowlist", () => {
     it("allows open.feishu.cn with domain=feishu", async () => {
-      // If the SSRF guard were over-blocking, this would reject; a real
-      // network round-trip may still fail for other reasons, so we only
-      // assert it does NOT throw the SsrFBlockedError family synchronously.
+      const transport = mockFeishuTransport("open.feishu.cn");
       const result = await guardedFeishuFetch(
         "https://open.feishu.cn/open-apis/authen/v2/oauth/token",
         {
@@ -59,16 +58,19 @@ describe("ssrf guard", () => {
       );
       expect(result).toHaveProperty("response");
       expect(result).toHaveProperty("release");
+      expect(transport).toHaveBeenCalledOnce();
       await result.release();
     });
 
     it("allows open.larksuite.com with domain=lark", async () => {
+      const transport = mockFeishuTransport("open.larksuite.com");
       const result = await guardedFeishuFetch(
         "https://open.larksuite.com/open-apis/authen/v2/oauth/token",
         { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "x=1" },
         { domain: "lark", timeoutMs: 8000 },
       );
       expect(result).toHaveProperty("response");
+      expect(transport).toHaveBeenCalledOnce();
       await result.release();
     });
 

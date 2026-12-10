@@ -22,6 +22,7 @@ const lark_logger_1 = require("../../core/lark-logger.js");
 const mention_1 = require("./mention.js");
 const user_name_cache_1 = require("./user-name-cache.js");
 const parse_io_1 = require("./parse-io.js");
+const { projectTextMessage, preparedText } = require('./attributed-text.js');
 const log = (0, lark_logger_1.larkLogger)('inbound/parse');
 // ---------------------------------------------------------------------------
 // Public API
@@ -99,9 +100,12 @@ async function parseMessageEvent(event, botOpenId, expandCtx) {
         resolveUserName: acctId ? (openId) => (0, user_name_cache_1.getUserNameCache)(acctId).get(openId) : undefined,
         fetchSubMessages,
         batchResolveNames,
+        inboundMentions: event.message.mentions ?? [],
         stripBotMentions: true,
     };
-    const { content, resources } = await (0, content_converter_1.convertMessageContent)(effectiveContent, event.message.message_type, convertCtx);
+    const { content, resources = [], commandText = '', commandSource } = event.message.message_type === 'text'
+        ? event[preparedText] ?? projectTextMessage(event.message, botOpenId)
+        : await (0, content_converter_1.convertMessageContent)(effectiveContent, event.message.message_type, convertCtx);
     const createTimeStr = event.message.create_time;
     const createTime = createTimeStr ? parseInt(createTimeStr, 10) : undefined;
     return {
@@ -113,6 +117,8 @@ async function parseMessageEvent(event, botOpenId, expandCtx) {
         parentId: event.message.parent_id || undefined,
         threadId: event.message.thread_id || undefined,
         content,
+        commandText,
+        commandSource,
         contentType: event.message.message_type,
         resources,
         mentions: mentionList,

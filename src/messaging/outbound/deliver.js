@@ -1,6 +1,7 @@
 "use strict";
 // SPDX-License-Identifier: MIT
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.detectCardJson = detectCardJson;
 exports.sendTextLark = sendTextLark;
 exports.sendCardLark = sendCardLark;
 exports.sendImageGroupPostLark = sendImageGroupPostLark;

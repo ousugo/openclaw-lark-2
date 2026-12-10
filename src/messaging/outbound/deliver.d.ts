@@ -7,6 +7,7 @@
  */
 import type { ClawdbotConfig } from 'openclaw/plugin-sdk';
 import type { FeishuSendResult } from '../types';
+export declare function detectCardJson(text: string): Record<string, unknown> | undefined;
 /**
  * Parameters for sending a text message via Feishu.
  */

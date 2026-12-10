@@ -13,6 +13,7 @@ exports.convertPost = void 0;
 const lark_logger_1 = require("../../core/lark-logger.js");
 const content_converter_helpers_1 = require("./content-converter-helpers.js");
 const utils_1 = require("./utils.js");
+const { projectText, joinSources, opaqueSource, projectSource } = require('../inbound/attributed-text.js');
 const log = (0, lark_logger_1.larkLogger)('converters/post');
 /** Preferred locale order for multi-language post unwrapping. */
 const LOCALE_PRIORITY = ['zh_cn', 'en_us', 'ja_jp'];
@@ -34,6 +35,29 @@ const FEISHU_IMAGE_KEY_RE = /^img_/;
  * (outbound default 15000). Tunable; per-account config override is a follow-up.
  */
 const MAX_INBOUND_MD_LEN = 100_000;
+// Expose only original, literal paragraph text. Never derive command bytes from
+// rendered Markdown, nested tokens or a lexer-normalized source position.
+function markdownParts(md) {
+    if (md.length <= MAX_INBOUND_MD_LEN) {
+        try {
+            const blocks = require('marked').lexer(md);
+            if (blocks.map(b => b.raw).join('') === md) {
+                return blocks.flatMap(b => {
+                    if (b.type === 'paragraph' && !b.tokens.some(t => t.type === 'html')) {
+                        const body = b.tokens.map(t => t.raw).join('');
+                        if (b.raw === body || b.raw === body + '\n') {
+                            const parts = b.tokens.map(t => ({ raw: t.raw, plain: t.type === 'text' && !t.tokens && t.raw === t.text }));
+                            if (b.raw !== body) parts.push({ raw: '\n', plain: true });
+                            return parts;
+                        }
+                    }
+                    return [{ raw: b.raw, plain: b.type === 'space' }];
+                });
+            }
+        } catch { /* Unsupported syntax or parser limits: display only. */ }
+    }
+    return [{ raw: md, plain: false }];
+}
 /**
  * Unwrap a parsed post object that may be locale-wrapped.
  *
@@ -60,6 +84,48 @@ function unwrapLocale(parsed) {
     }
     return undefined;
 }
+// Buffer adjacent text/address nodes together, but never scan rendered labels,
+// links, code or media for placeholders. Formatting is for display only.
+function inboundPostBuilder(ctx) {
+    const parts = [];
+    let display = '', pending = '';
+    function add(source, rendered = source.text) {
+        display += rendered;
+        parts.push(source);
+    }
+    function flush() {
+        if (!pending) return;
+        add(projectText(pending, ctx.inboundMentions, parts.length ? undefined : ctx.botOpenId).commandSource);
+        pending = '';
+    }
+    return {
+        newline() { pending += '\n'; },
+        title(text) { add(opaqueSource(`**${text}**\n\n`)); },
+        markdown(md, resources, seen) {
+            for (const { raw, plain } of markdownParts(md)) {
+                if (plain) pending += raw;
+                else {
+                    flush();
+                    const display = renderInlineImages(raw, resources, seen);
+                    add(opaqueSource(display || ' '), display);
+                }
+            }
+        },
+        element(el, rendered) {
+            const target = el.tag === 'at' ? ctx.mentionsByOpenId.get(el.user_id) ?? ctx.mentions.get(el.user_id) : undefined;
+            if (target?.key) { pending += target.key; return; }
+            if (el.tag === 'text' && typeof el.text === 'string' && !el.style?.length) { pending += el.text; return; }
+            flush();
+            if (el.tag === 'text' && typeof el.text === 'string' && !el.style?.includes('codeInline')) {
+                const { commandSource } = projectText(el.text, ctx.inboundMentions, parts.length ? undefined : ctx.botOpenId);
+                add(commandSource, applyStyle(commandSource.text, el.style));
+            } else {
+                add(opaqueSource(rendered || ' '), rendered);
+            }
+        },
+        finish() { flush(); return { display, commandSource: joinSources(parts) }; },
+    };
+}
 const convertPost = (raw, ctx) => {
     const rawParsed = (0, utils_1.safeParse)(raw);
     if (rawParsed == null || typeof rawParsed !== 'object') {
@@ -71,10 +137,12 @@ const convertPost = (raw, ctx) => {
     }
     const resources = [];
     const lines = [];
+    const inbound = ctx.inboundMentions ? inboundPostBuilder(ctx) : undefined;
     const seenFileKeys = new Set();
     // Title
     if (parsed.title) {
-        lines.push(`**${parsed.title}**`, '');
+        if (inbound) inbound.title(parsed.title);
+        else lines.push(`**${parsed.title}**`, '');
     }
     const v2 = parsed.content_v2;
     const usedV2 = Array.isArray(v2) && v2.length > 0;
@@ -85,18 +153,30 @@ const convertPost = (raw, ctx) => {
         hasV2: Array.isArray(v2),
         v2Len: Array.isArray(v2) ? v2.length : 0,
     });
+    let firstParagraph = true;
     for (const paragraph of contentBlocks) {
         if (!Array.isArray(paragraph))
             continue;
+        if (!firstParagraph) inbound?.newline();
+        firstParagraph = false;
         let line = '';
         for (const el of paragraph) {
-            line += renderElement(el, ctx, resources, seenFileKeys);
+            if (inbound && el.tag === 'md') {
+                inbound.markdown(el.text ?? '', resources, seenFileKeys);
+                continue;
+            }
+            const rendered = renderElement(el, ctx, resources, seenFileKeys);
+            if (inbound) inbound.element(el, rendered);
+            else line += rendered;
         }
-        lines.push(line);
+        if (!inbound) lines.push(line);
     }
-    let content = lines.join('\n').trim() || '[rich text message]';
-    content = (0, content_converter_helpers_1.resolveMentions)(content, ctx);
-    content = capInboundLength(content, resources);
+    const projected = inbound?.finish();
+    const display = projected ? projected.display.trim() : (0, content_converter_helpers_1.resolveMentions)(lines.join('\n').trim(), ctx);
+    const content = capInboundLength(display || '[rich text message]', resources);
+    if (projected && display.length <= MAX_INBOUND_MD_LEN && projected.commandSource.text.length <= MAX_INBOUND_MD_LEN) {
+        return { content, resources, commandText: projectSource(projected.commandSource), commandSource: projected.commandSource };
+    }
     return { content, resources };
 };
 exports.convertPost = convertPost;

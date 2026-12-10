@@ -134,6 +134,7 @@ describe("dispatchToAgent — core dispatch receives globalConfig", () => {
     vi.spyOn(replyDispatcher, "createFeishuReplyDispatcher").mockReturnValue({
       dispatcher: { waitForIdle: vi.fn().mockResolvedValue(undefined) },
       replyOptions: {},
+      retireMessageToolReply: () => undefined,
       markDispatchIdle: () => undefined,
       markFullyComplete: () => undefined,
       abortCard: () => undefined,

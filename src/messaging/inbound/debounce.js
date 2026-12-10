@@ -29,6 +29,7 @@ exports.dedupeFeishuDebounceEntriesByDedupeKey = dedupeFeishuDebounceEntriesByDe
 exports.createFeishuInboundDebouncer = createFeishuInboundDebouncer;
 const channel_inbound_debounce_1 = require("openclaw/plugin-sdk/channel-inbound-debounce");
 const dedupe_key_1 = require("./dedupe-key.js");
+const { projectTextMessage, preparedText, joinSources, opaqueSource, projectSource } = require('./attributed-text.js');
 const mention_1 = require("./mention.js");
 const ingress_lifecycle_1 = require("../../channel/ingress-lifecycle.js");
 // ---------------------------------------------------------------------------
@@ -49,28 +50,7 @@ function extractDebounceText(event, botOpenId) {
     if (!event || event.message?.message_type !== 'text') {
         return '';
     }
-    let text;
-    try {
-        text = JSON.parse(event.message.content)?.text;
-    }
-    catch {
-        return '';
-    }
-    if (typeof text !== 'string') {
-        return '';
-    }
-    const normalizedBot = typeof botOpenId === 'string' ? botOpenId.trim() : '';
-    for (const mention of event.message.mentions ?? []) {
-        const key = mention?.key;
-        if (!key)
-            continue;
-        const openId = mention?.id?.open_id ?? '';
-        const isBot = Boolean(normalizedBot) && openId === normalizedBot;
-        const name = typeof mention?.name === 'string' ? mention.name.trim() : '';
-        text = text.split(key).join(isBot ? '' : name ? `@${name}` : '');
-    }
-    // Strip any leftover unmatched placeholders.
-    return text.replace(/@_user_\d+/g, '').trim();
+    return projectTextMessage(event.message, botOpenId, true).content.trim();
 }
 // ---------------------------------------------------------------------------
 // Mention merging
@@ -171,7 +151,12 @@ function dedupeFeishuDebounceEntriesByDedupeKey(entries) {
  */
 function createFeishuInboundDebouncer(params) {
     const { accountId, debounceMs, dispatch, getBotOpenId, hasProcessed, log, error } = params;
-    const resolveText = (event) => (params.resolveDebounceText ?? extractDebounceText)(event, getBotOpenId?.());
+    const resolveText = (event) => {
+        const bot = getBotOpenId?.();
+        const source = projectTextMessage(event.message, bot);
+        // Optional formatting changes display only, never command eligibility.
+        return { ...source, content: (params.resolveDebounceText?.(event, bot) ?? source.content).trim() };
+    };
     const recordSuppressedMessageIds = async (entries, dispatchDedupeKey, skipDurable) => {
         const keep = typeof dispatchDedupeKey === 'string' ? dispatchDedupeKey.trim() : undefined;
         const seen = new Set();
@@ -209,7 +194,7 @@ function createFeishuInboundDebouncer(params) {
             if (event?.message?.message_type !== 'text')
                 return false;
             const text = resolveText(event);
-            return Boolean(text) && !params.isControlCommand?.(text);
+            return Boolean(text.content) && !params.isControlCommand?.(text.commandText);
         },
         onFlush: (entries, createFlush) => {
             const activeEntries = entries.filter((entry) => !entry.abandoned);
@@ -254,16 +239,17 @@ function createFeishuInboundDebouncer(params) {
                         }
                         const dispatchDedupeKey = (0, dedupe_key_1.resolveFeishuMessageDedupeKey)(dispatchEntry.event);
                         await recordSuppressedMessageIds(dedupedEntries, dispatchDedupeKey, Boolean(lifecycle));
-                        const combinedText = freshEntries
-                            .map((entry) => resolveText(entry.event))
-                            .filter(Boolean)
-                            .join('\n');
+                        const sources = freshEntries.map(entry => resolveText(entry.event));
+                        const combinedText = sources.map(s => s.content).filter(Boolean).join('\n');
+                        const commandSource = joinSources(sources.map(s => s.commandSource ?? opaqueSource(s.content)), '\n');
+                        const commandText = projectSource(commandSource);
                         const mergedMentions = resolveFeishuDebounceMentions({
                             entries: freshEntries.map((entry) => entry.event),
                             botOpenId: getBotOpenId?.(),
                         });
                         await dispatch({
                             ...dispatchEntry.event,
+                            [preparedText]: { content: combinedText, commandText, commandSource },
                             message: {
                                 ...dispatchEntry.event.message,
                                 ...(combinedText.trim()

@@ -5,4 +5,4 @@ export declare function isFeishuOutboundSessionRouteSupported(): boolean;
  * Resolve the outbound session route for a Feishu target.
  * Returns `null` when the target is empty or the host lacks the helpers.
  */
-export declare function resolveFeishuOutboundSessionRoute(params: ChannelOutboundSessionRouteParams): ReturnType<typeof buildChannelOutboundSessionRoute> | null;
+export declare function resolveFeishuOutboundSessionRoute(params: ChannelOutboundSessionRouteParams): Promise<ReturnType<typeof buildChannelOutboundSessionRoute> | null>;

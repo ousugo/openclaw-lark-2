@@ -22,6 +22,7 @@ exports.extractRawTextFromEvent = extractRawTextFromEvent;
 // ---------------------------------------------------------------------------
 // Trigger word list (synced with OpenClaw core abort.ts)
 // ---------------------------------------------------------------------------
+const { projectTextMessage } = require('../messaging/inbound/attributed-text.js');
 const ABORT_TRIGGERS = new Set([
     'stop',
     'esc',
@@ -200,20 +201,7 @@ function isConversationStopIntent(text) {
  * In group chats, bot mention placeholders (`@_user_N`) are stripped so
  * a message like `@Bot stop` is detected as `stop`.
  */
-function extractRawTextFromEvent(event) {
-    if (!event.message || event.message.message_type !== 'text') {
-        return undefined;
-    }
-    try {
-        const parsed = JSON.parse(event.message.content);
-        let text = parsed?.text;
-        if (typeof text !== 'string')
-            return undefined;
-        // Strip bot mention placeholders (@_user_1, @_user_2, etc.)
-        text = text.replace(/@_user_\d+/g, '').trim();
-        return text || undefined;
-    }
-    catch {
-        return undefined;
-    }
+function extractRawTextFromEvent(event, botOpenId) {
+    if (event.message?.message_type !== 'text') return undefined;
+    return projectTextMessage(event.message, botOpenId).commandText || undefined;
 }

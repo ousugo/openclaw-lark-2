@@ -267,6 +267,10 @@ export interface MessageContext {
     senderName?: string;
     chatType: 'p2p' | 'group';
     content: string;
+    /** Command-facing sender text, separate from rendered labels and synthetic content. */
+    commandText?: string;
+    /** SDK source ranges mark rendered data that cannot supply command syntax. */
+    commandSource?: { text: string; ranges: { start: number; end: number }[] };
     contentType: string;
     /** Media resource descriptors extracted during parsing. */
     resources: ResourceDescriptor[];

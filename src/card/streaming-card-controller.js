@@ -41,6 +41,7 @@ const log = (0, lark_logger_1.larkLogger)('card/streaming');
 class StreamingCardController {
     // ---- Explicit state machine ----
     phase = 'idle';
+    messageToolClaimed = false;
     // ---- Structured state ----
     cardKit = {
         cardKitCardId: null,
@@ -513,6 +514,7 @@ class StreamingCardController {
         await this.throttledCardUpdate();
     }
     async onError(err, info) {
+        if (this.messageToolClaimed) return;
         if (this.guard.terminate('onError', err))
             return;
         log.error(`${info.kind} reply failed`, { error: String(err) });
@@ -574,10 +576,21 @@ class StreamingCardController {
             (0, tool_use_trace_store_1.clearToolUseTraceRun)(this.deps.sessionKey);
         }
     }
-    async onIdle() {
+    async finishMessageToolReply(text) {
+        this.messageToolClaimed = true;
+        await this.ensureCardCreated();
+        if (!this.cardMessageId || this.isTerminalPhase)
+            throw new Error('Feishu final has no active card receipt');
+        // The tool supplies the authoritative answer, not another partial chunk.
+        this.text.completedText = text;
+        const messageId = await this.onIdle(true);
+        if (!messageId) throw new Error('Feishu final card update was not confirmed');
+        return messageId;
+    }
+    async onIdle(messageToolFinal = false) {
         if (this.guard.isTerminated || this.guard.shouldSkip('onIdle'))
             return;
-        if (!this.dispatchFullyComplete)
+        if (!messageToolFinal && (this.messageToolClaimed || !this.dispatchFullyComplete))
             return;
         if (this.isTerminalPhase)
             return;
@@ -615,6 +628,7 @@ class StreamingCardController {
                     await (0, cardkit_1.setCardStreamingMode)({
                         cfg: this.deps.cfg,
                         cardId: idleEffectiveCardId,
+                        requireAck: messageToolFinal,
                         streamingMode: false,
                         sequence: this.cardKit.cardKitSequence,
                         accountId: this.deps.accountId,
@@ -644,6 +658,7 @@ class StreamingCardController {
                     runtimeIdentity: this.deps.runtimeIdentity,
                     footerMetrics,
                 });
+                if (messageToolFinal && truncatedText) throw new Error('Feishu final card did not fit the complete answer');
                 if (idleEffectiveCardId) {
                     const seqBeforeUpdate = this.cardKit.cardKitSequence;
                     this.cardKit.cardKitSequence += 1;
@@ -654,6 +669,7 @@ class StreamingCardController {
                     await (0, cardkit_1.updateCardKitCard)({
                         cfg: this.deps.cfg,
                         cardId: idleEffectiveCardId,
+                        requireAck: messageToolFinal,
                         card: (0, builder_1.toCardKit2)(completeCard),
                         sequence: this.cardKit.cardKitSequence,
                         accountId: this.deps.accountId,
@@ -664,6 +680,7 @@ class StreamingCardController {
                         cfg: this.deps.cfg,
                         messageId: this.cardKit.cardMessageId,
                         card: completeCard,
+                        requireAck: messageToolFinal,
                         accountId: this.deps.accountId,
                     });
                 }
@@ -677,9 +694,11 @@ class StreamingCardController {
                     // full text out of band so nothing is lost.
                     await this.deliverTerminalFallback(resolvedDisplayText, 'card-truncated');
                 }
+                if (messageToolFinal) return this.cardMessageId;
             }
         }
         catch (err) {
+            if (messageToolFinal) throw err;
             log.warn('final card update failed', { error: String(err) });
             // Terminal card could not be updated: the streaming card is the only
             // delivery vehicle, so the reply would otherwise be lost silently.
@@ -877,6 +896,7 @@ class StreamingCardController {
                             this.disposeShutdownHook = null;
                             return;
                         }
+                        if (this.messageToolClaimed && !result.messageId) throw new Error('Missing Feishu card message ID');
                         this.cardKit.cardMessageId = result.messageId;
                         this.flush.setCardMessageReady(true);
                         if (!this.transition('streaming', 'ensureCardCreated.cardkit')) {
@@ -896,6 +916,8 @@ class StreamingCardController {
                     if (this.guard.terminate('ensureCardCreated.cardkitFlow', cardKitErr)) {
                         return;
                     }
+                    // The IM reference may already be visible. A tool claim cannot replay it.
+                    if (this.messageToolClaimed) throw cardKitErr;
                     // CardKit flow failed — fall back to regular IM card
                     const apiDetail = extractApiDetail(cardKitErr);
                     log.warn('CardKit flow failed, falling back to IM', { apiDetail });

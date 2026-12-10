@@ -44,8 +44,8 @@
 
 最终流式回复卡默认显示当前会话已用上下文占有效窗口的百分比（如 `11%`）。启用身份脚注时，百分比追加在同一行。没有新鲜用量或有效窗口时不显示；设置 `channels.feishu.footer.context: false` 可关闭。
 
-设置 `channels.feishu.footer.runtimeIdentity: true`，即可在最终流式卡片底部显示
-`Agent: … | Model: … | Provider: …`。默认关闭。身份来自当前回复；尚未选定模型时省略相应字段。工具步骤仍更新在原卡片上。
+最终流式卡片默认显示回复身份：`Agent: … | Model: … | Provider: …`。
+设置 `channels.feishu.footer.runtimeIdentity: false` 可单独关闭身份脚注，不影响上下文占比。身份来自当前回复；尚未选定模型时省略相应字段。工具步骤仍更新在原卡片上。
 
 ## 重要通知
 
@@ -202,7 +202,7 @@ flowchart LR
 
 ```bash
 # 1. 安装插件
-openclaw plugins install clawhub:@mirr0ch1/openclaw-lark-2 --accept-capabilities
+openclaw plugins install npm:@ousugo/openclaw-lark-2 --force --accept-capabilities
 
 # 2. 配置飞书应用（单账号最小配置）
 openclaw config set channels.feishu.appId cli_xxx

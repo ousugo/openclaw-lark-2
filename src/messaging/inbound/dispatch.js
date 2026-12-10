@@ -183,7 +183,7 @@ async function dispatchNormalMessage(dc, ctxPayload, routing, chatHistories, his
     // Abort messages should never create streaming cards — dispatch via the
     // plain-text system-command path so the SDK's abort handler can reply
     // without touching CardKit.
-    if ((0, abort_detect_1.isLikelyAbortText)(dc.ctx.content?.trim() ?? '')) {
+    if ((0, abort_detect_1.isLikelyAbortText)(ctxPayload.CommandBody ?? '')) {
         dc.log(`feishu[${dc.account.accountId}]: abort message detected, using plain-text dispatch`);
         log.info('abort message detected, using plain-text dispatch');
         await (0, dispatch_commands_1.dispatchSystemCommand)(dc, ctxPayload, replyToMessageId);
@@ -195,7 +195,7 @@ async function dispatchNormalMessage(dc, ctxPayload, routing, chatHistories, his
         feishuCfg: dc.account.config,
         agentId: dc.route.agentId,
         sessionKey: effectiveSessionKey,
-        body: dc.ctx.content,
+        body: ctxPayload.CommandBody ?? '',
     });
     if (toolUseDisplay.showToolUse) {
         (0, tool_use_trace_store_1.startToolUseTraceRun)(effectiveSessionKey);
@@ -203,7 +203,7 @@ async function dispatchNormalMessage(dc, ctxPayload, routing, chatHistories, his
     else {
         (0, tool_use_trace_store_1.clearToolUseTraceRun)(effectiveSessionKey);
     }
-    const { dispatcher, replyOptions, markDispatchIdle, markFullyComplete, abortCard } = (0, reply_dispatcher_1.createFeishuReplyDispatcher)({
+    const { dispatcher, replyOptions, markDispatchIdle, markFullyComplete, abortCard, retireMessageToolReply } = (0, reply_dispatcher_1.createFeishuReplyDispatcher)({
         cfg: dc.accountScopedCfg,
         agentId: dc.route.agentId,
         chatId: dc.ctx.chatId,
@@ -276,6 +276,7 @@ async function dispatchNormalMessage(dc, ctxPayload, routing, chatHistories, his
         log.info(`dispatch complete (replies=${counts.final}, elapsed=${(0, lark_ticket_1.ticketElapsed)()}ms)`);
     }
     finally {
+        retireMessageToolReply();
         (0, chat_queue_1.unregisterActiveDispatcher)(queueKey);
     }
 }
@@ -342,7 +343,8 @@ async function dispatchToAgent(params) {
         }))
         : undefined;
     // 8. Build inbound context payload
-    const isBareNewOrReset = /^\/(?:new|reset)\s*$/i.test((params.ctx.content ?? '').trim());
+    const commandText = params.ctx.commandText ?? '';
+    const isBareNewOrReset = /^\/(?:new|reset)\s*$/i.test(commandText.trim());
     const configuredGroupPrompt = dc.isGroup
         ? params.groupConfig?.systemPrompt?.trim() || params.defaultGroupConfig?.systemPrompt?.trim() || undefined
         : undefined;
@@ -362,8 +364,8 @@ async function dispatchToAgent(params) {
     const ctxPayload = (0, dispatch_builders_1.buildInboundPayload)(dc, {
         body: combinedBody,
         bodyForAgent,
-        rawBody: params.ctx.content,
-        commandBody: params.ctx.content,
+        rawBody: commandText,
+        commandBody: commandText,
         originatingTo,
         senderName: params.ctx.senderName ?? params.ctx.senderId,
         senderId: params.ctx.senderId,
@@ -380,6 +382,12 @@ async function dispatchToAgent(params) {
         extraFields: {
             ...params.mediaPayload,
             ...(params.extraInboundFields ?? {}),
+            ...(params.ctx.commandSource ? { ChannelContext: {
+                ...params.extraInboundFields?.ChannelContext,
+                chat: { ...params.extraInboundFields?.ChannelContext?.chat,
+                    commandSource: params.ctx.commandSource,
+                    commandInvocationText: params.ctx.commandSource.text },
+            } } : {}),
             ...(0, dispatch_builders_1.buildFeishuIdentityFields)(params.ctx, params.botOpenId),
             ...(groupSystemPrompt ? { GroupSystemPrompt: groupSystemPrompt } : {}),
             ...(dc.ctx.threadId ? { MessageThreadId: dc.ctx.threadId } : {}),
@@ -392,7 +400,7 @@ async function dispatchToAgent(params) {
     //     Skipped for comment targets: comment text won't match /feishu_*
     //     patterns in practice, and sendCardFeishu/sendMessageFeishu can't
     //     deliver to comment:... targets.
-    const contentTrimmed = (params.ctx.content ?? '').trim();
+    const contentTrimmed = commandText.trim();
     const isCommentFlow = (0, comment_target_1.isCommentTarget)(dc.ctx.chatId);
     const isDoctorCommand = !isCommentFlow && /^\/feishu[_ ]doctor\s*$/i.test(contentTrimmed);
     const isAuthCommand = !isCommentFlow && /^\/feishu[_ ](?:auth|onboarding)\s*$/i.test(contentTrimmed);
@@ -493,7 +501,7 @@ async function dispatchToAgent(params) {
     //    Comment targets always go to normal dispatch — system command
     //    delivery uses sendMessageFeishu which can't reach comment threads.
     const isCommand = !isCommentFlow &&
-        dc.core.channel.commands.isControlCommandMessage(params.ctx.content, dc.accountScopedCfg);
+        dc.core.channel.commands.isControlCommandMessage(commandText, dc.accountScopedCfg);
     // Resolve per-group skill filter (per-group > default "*")
     const skillFilter = dc.isGroup ? (params.groupConfig?.skills ?? params.defaultGroupConfig?.skills) : undefined;
     if (isCommand) {
@@ -516,7 +524,7 @@ async function dispatchToAgent(params) {
         // get a forced peer-@: the deterministic ensureMention backstop would
         // re-wake the peer bot and defeat the interruption. Skip peer resolution
         // on stop-intent; the kickoff/continue path ("你们辩论") is unaffected.
-        const botPeer = (0, abort_detect_1.isConversationStopIntent)(dc.ctx.content ?? '')
+        const botPeer = (0, abort_detect_1.isConversationStopIntent)(commandText)
             ? undefined
             : (0, bot_content_1.resolveBotPeerForMention)({
                 isGroup: dc.isGroup,

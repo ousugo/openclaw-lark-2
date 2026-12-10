@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { mockFeishuTransport } from "./mock-feishu-transport";
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { feishuFetch } = require("../../src/core/feishu-fetch.js");
 
@@ -12,8 +13,7 @@ describe("feishuFetch SSRF wrapper", () => {
   });
 
   it("allows open.feishu.cn with domain=feishu (SSRF gate passes)", async () => {
-    // Response 400 (missing creds) is fine — what matters is that the SSRF
-    // guard does NOT reject the request itself.
+    const transport = mockFeishuTransport("open.feishu.cn");
     const resp = await feishuFetch(
       "https://open.feishu.cn/open-apis/authen/v2/oauth/token",
       {
@@ -24,26 +24,31 @@ describe("feishuFetch SSRF wrapper", () => {
       "feishu",
     );
     expect([200, 400, 401, 403]).toContain(resp.status);
-    await resp.text().catch(() => undefined);
+    expect(transport).toHaveBeenCalledOnce();
+    expect(await resp.text()).toBe("fixture response");
   });
 
   it("allows accounts.feishu.cn (device-flow endpoint) with domain=feishu", async () => {
+    const transport = mockFeishuTransport("accounts.feishu.cn");
     const resp = await feishuFetch(
       "https://accounts.feishu.cn/oauth/v1/device_authorization",
       { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "x=1" },
       "feishu",
     );
     expect([200, 400, 401, 403]).toContain(resp.status);
-    await resp.text().catch(() => undefined);
+    expect(transport).toHaveBeenCalledOnce();
+    expect(await resp.text()).toBe("fixture response");
   });
 
   it("allows lark domains with domain=lark", async () => {
+    const transport = mockFeishuTransport("open.larksuite.com");
     const resp = await feishuFetch(
       "https://open.larksuite.com/open-apis/authen/v2/oauth/token",
       { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "x=1" },
       "lark",
     );
     expect([200, 400, 401, 403]).toContain(resp.status);
-    await resp.text().catch(() => undefined);
+    expect(transport).toHaveBeenCalledOnce();
+    expect(await resp.text()).toBe("fixture response");
   });
 });

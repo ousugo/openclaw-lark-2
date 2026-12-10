@@ -18,6 +18,16 @@ const message_unavailable_1 = require("../core/message-unavailable.js");
 const targets_1 = require("../core/targets.js");
 const card_error_1 = require("./card-error.js");
 const send_rate_limit_1 = require("../messaging/outbound/send-rate-limit.js");
+const { captureFeishuSendContext } = require("../messaging/outbound/send-context.js");
+async function cardRequest(request) {
+    const scope = captureFeishuSendContext();
+    if (scope) {
+        scope.assertCurrent();
+        await scope.onPlatformSendDispatch?.();
+        scope.assertCurrent();
+    }
+    return request();
+}
 const log = (0, lark_logger_1.larkLogger)('card/cardkit');
 // ---------------------------------------------------------------------------
 // Helpers
@@ -30,6 +40,7 @@ const log = (0, lark_logger_1.larkLogger)('card/cardkit');
  */
 function logCardKitResponse(params) {
     const { resp, api, context } = params;
+    if (params.requireAck && resp?.code !== 0) throw new Error(`Feishu ${api} was not confirmed (code=${resp?.code})`);
     const { code, msg } = resp;
     log.info(`cardkit ${api} response`, { code, msg, context });
     if (code && code !== 0) {
@@ -55,12 +66,12 @@ async function createCardEntity(params) {
     const { cfg, card, accountId } = params;
     const client = lark_client_1.LarkClient.fromCfg(cfg, accountId).sdk;
     // SDK 返回类型不完整，运行时包含 code/msg/data 字段
-    const response = (await client.cardkit.v1.card.create({
+    const response = (await cardRequest(() => client.cardkit.v1.card.create({
         data: {
             type: 'card_json',
             data: JSON.stringify(card),
         },
-    }));
+    })));
     // 兼容不同 SDK 包装层：优先 data.card_id，回退顶层 card_id
     const cardId = (response.data?.card_id ?? response.card_id) ?? null;
     logCardKitResponse({
@@ -109,16 +120,17 @@ async function updateCardKitCard(params) {
     const { cfg, cardId, card, sequence, accountId } = params;
     const client = lark_client_1.LarkClient.fromCfg(cfg, accountId).sdk;
     // SDK 返回类型不完整，运行时包含 code/msg 字段
-    const resp = (await client.cardkit.v1.card.update({
+    const resp = (await cardRequest(() => client.cardkit.v1.card.update({
         data: {
             card: { type: 'card_json', data: JSON.stringify(card) },
             sequence,
         },
         path: { card_id: cardId },
-    }));
+    })));
     logCardKitResponse({
         resp,
         api: 'card.update',
+        requireAck: params.requireAck,
         context: `seq=${sequence}, cardId=${cardId}`,
     });
 }
@@ -189,16 +201,17 @@ async function setCardStreamingMode(params) {
     const { cfg, cardId, streamingMode, sequence, accountId } = params;
     const client = lark_client_1.LarkClient.fromCfg(cfg, accountId).sdk;
     // SDK 返回类型不完整，运行时包含 code/msg 字段
-    const resp = (await client.cardkit.v1.card.settings({
+    const resp = (await cardRequest(() => client.cardkit.v1.card.settings({
         data: {
             settings: JSON.stringify({ streaming_mode: streamingMode }),
             sequence,
         },
         path: { card_id: cardId },
-    }));
+    })));
     logCardKitResponse({
         resp,
         api: 'card.settings',
+        requireAck: params.requireAck,
         context: `seq=${sequence}, streaming_mode=${streamingMode}`,
     });
 }

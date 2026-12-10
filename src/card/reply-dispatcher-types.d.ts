@@ -82,6 +82,7 @@ export interface CreateFeishuReplyDispatcherParams {
     sessionKey: string;
     chatId: string;
     replyToMessageId?: string;
+    senderOpenId?: string;
     /** Account ID for multi-account support. */
     accountId?: string;
     /** Chat type for scene-aware reply mode selection. */
@@ -107,6 +108,7 @@ export interface FeishuReplyDispatcherResult {
     replyOptions: Record<string, unknown>;
     markDispatchIdle: () => void;
     markFullyComplete: () => void;
+    retireMessageToolReply: () => void;
     abortCard: () => Promise<void>;
 }
 export interface FooterSessionMetrics {

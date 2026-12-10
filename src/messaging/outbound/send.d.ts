@@ -84,6 +84,7 @@ export declare function sendCardFeishu(params: SendFeishuCardParams): Promise<Fe
  * @param params.accountId - Optional account identifier.
  */
 export declare function updateCardFeishu(params: {
+    requireAck?: boolean;
     cfg: ClawdbotConfig;
     messageId: string;
     card: Record<string, unknown>;

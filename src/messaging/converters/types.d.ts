@@ -6,7 +6,7 @@
  */
 import type { ClawdbotConfig } from 'openclaw/plugin-sdk';
 import type { LarkAccount } from '../../core/types';
-import type { MentionInfo, ResourceDescriptor } from '../types';
+import type { MentionInfo, MessageContext, RawMessage, ResourceDescriptor } from '../types';
 /**
  * Shape of a message item returned by the Feishu IM API.
  *
@@ -80,11 +80,16 @@ export interface ConvertContext {
     convertMessageContent?: (raw: string, messageType: string, ctx: ConvertContext) => Promise<ConvertResult>;
     /** 是否删除机器人 mention（事件推送场景=true，历史消息读取=false） */
     stripBotMentions?: boolean;
+    /** Original mention records for inbound command projection only. */
+    inboundMentions?: RawMessage['mentions'];
 }
 /** Result produced by a converter function. */
 export interface ConvertResult {
     /** AI-friendly formatted text. */
     content: string;
+    /** Present only when projecting an inbound rich post. */
+    commandText?: string;
+    commandSource?: MessageContext['commandSource'];
     /** Resource descriptors (images, files, audio, video, stickers). */
     resources: ResourceDescriptor[];
 }

@@ -17,8 +17,8 @@ describe('runtime identity on the final card', () => {
   it('omits unavailable fields rather than guessing a model', () => {
     expect(footerText(true, { agentId: 'assistant' })).toBe('Agent: assistant');
   });
-  it('is off unless explicitly enabled', () => {
-    expect(footerText(undefined, identity)).toBeUndefined();
+  it('is on by default and can be disabled explicitly', () => {
+    expect(footerText(undefined, identity)).toBe('Agent: assistant | Model: test-model | Provider: test-provider');
     expect(footerText(false, identity)).toBeUndefined();
   });
 });

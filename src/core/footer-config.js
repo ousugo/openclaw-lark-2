@@ -17,10 +17,10 @@ exports.resolveFooterConfig = resolveFooterConfig;
 /**
  * The default footer configuration.
  *
- * Only the current context percentage is shown by default.
+ * Runtime identity and the current context percentage are shown by default.
  */
 exports.DEFAULT_FOOTER_CONFIG = {
-    runtimeIdentity: false,
+    runtimeIdentity: true,
     status: false,
     elapsed: false,
     tokens: false,

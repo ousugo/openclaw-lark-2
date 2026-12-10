@@ -44,4 +44,4 @@ export declare function isConversationStopIntent(text: string): boolean;
  * In group chats, bot mention placeholders (`@_user_N`) are stripped so
  * a message like `@Bot stop` is detected as `stop`.
  */
-export declare function extractRawTextFromEvent(event: FeishuMessageEvent): string | undefined;
+export declare function extractRawTextFromEvent(event: FeishuMessageEvent, botOpenId?: string): string | undefined;

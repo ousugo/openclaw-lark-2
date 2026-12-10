@@ -27,6 +27,7 @@ function resolve(params: Record<string, unknown> = {}) {
 /** Write a real session entry through core's supported mutation API. */
 function seedSession(sessionKey: string, entry: Record<string, unknown>) {
   return sessionStore.upsertSessionEntry({
+    storePath: sessionStore.resolveStorePath(undefined, { agentId: "main" }),
     agentId: "main",
     sessionKey,
     entry: { sessionId: `sess-${sessionKey}`, updatedAt: Date.now(), ...entry },

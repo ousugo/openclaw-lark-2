@@ -50,7 +50,7 @@ function isFeishuOutboundSessionRouteSupported() {
     return loadChannelCoreHelpers() !== null;
 }
 /** Resolve the outbound session route for a Feishu target. */
-function resolveFeishuOutboundSessionRoute(params) {
+async function resolveFeishuOutboundSessionRoute(params) {
     const loaded = loadChannelCoreHelpers();
     if (!loaded)
         return null;
@@ -59,8 +59,13 @@ function resolveFeishuOutboundSessionRoute(params) {
     if (!target) {
         return null;
     }
-    const isGroup = (0, targets_1.resolveReceiveIdType)(rawTarget) === 'chat_id';
+    const chatAddress = (0, targets_1.resolveReceiveIdType)(rawTarget) === 'chat_id';
     const account = (0, accounts_1.getLarkAccount)(params.cfg, params.accountId);
+    const directPeer = chatAddress && target.startsWith('oc_')
+        ? await require('./session-route-discovery.js').resolveChatDirectPeer(account, target, params.assertDirectAdapterHandoff)
+        : null;
+    const isGroup = chatAddress && !directPeer;
+    const peerId = directPeer ?? target;
     const groupSessionScope = isGroup
         ? (0, conversation_id_1.resolveConfiguredFeishuGroupSessionScope)({
             // Uses the wildcard-aware lookup: `groups["*"]` is the documented
@@ -74,7 +79,7 @@ function resolveFeishuOutboundSessionRoute(params) {
     // when the group is per-chat (or the target is a DM open id).
     const recipientSessionExact = isGroup
         ? target.startsWith('oc_') && groupSessionScope === 'group'
-        : target.startsWith('ou_');
+        : Boolean(directPeer) || target.startsWith('ou_');
     return loaded.buildChannelOutboundSessionRoute({
         cfg: params.cfg,
         agentId: params.agentId,
@@ -83,10 +88,10 @@ function resolveFeishuOutboundSessionRoute(params) {
         recipientSessionExact,
         peer: {
             kind: isGroup ? 'group' : 'direct',
-            id: target,
+            id: peerId,
         },
         chatType: isGroup ? 'group' : 'direct',
-        from: isGroup ? `feishu:group:${target}` : `feishu:${target}`,
+        from: isGroup ? `feishu:group:${target}` : `feishu:${peerId}`,
         to: target,
     });
 }

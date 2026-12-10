@@ -39,15 +39,15 @@ async function dispatchPermissionNotification(dc, permissionError, replyToMessag
     const permCtx = (0, dispatch_builders_1.buildInboundPayload)(dc, {
         body: permBody,
         bodyForAgent: permissionNotifyBody,
-        rawBody: permissionNotifyBody,
-        commandBody: permissionNotifyBody,
+        rawBody: '',
+        commandBody: '',
         senderName: 'system',
         senderId: 'system',
         messageSid: `${dc.ctx.messageId}:permission-error`,
         wasMentioned: false,
     });
     (0, tool_use_trace_store_1.startToolUseTraceRun)(dc.threadSessionKey ?? dc.route.sessionKey);
-    const { dispatcher: permDispatcher, replyOptions: permReplyOptions, markDispatchIdle: markPermIdle, markFullyComplete: markPermComplete, } = (0, reply_dispatcher_1.createFeishuReplyDispatcher)({
+    const { dispatcher: permDispatcher, replyOptions: permReplyOptions, markDispatchIdle: markPermIdle, markFullyComplete: markPermComplete, retireMessageToolReply } = (0, reply_dispatcher_1.createFeishuReplyDispatcher)({
         cfg: dc.accountScopedCfg,
         agentId: dc.route.agentId,
         chatId: dc.ctx.chatId,
@@ -64,16 +64,20 @@ async function dispatchPermissionNotification(dc, permissionError, replyToMessag
         },
     });
     dc.log(`feishu[${dc.account.accountId}]: dispatching permission error notification to agent`);
-    await dc.core.channel.reply.dispatchReplyFromConfig({
-        ctx: permCtx,
-        cfg: dc.globalConfig,
-        dispatcher: permDispatcher,
-        replyOptions: permReplyOptions,
-        usePublishedModelRuntime: true,
-    });
-    await permDispatcher.waitForIdle();
-    markPermComplete();
-    markPermIdle();
+    try {
+        await dc.core.channel.reply.dispatchReplyFromConfig({
+            ctx: permCtx,
+            cfg: dc.globalConfig,
+            dispatcher: permDispatcher,
+            replyOptions: permReplyOptions,
+            usePublishedModelRuntime: true,
+        });
+        await permDispatcher.waitForIdle();
+        markPermComplete();
+        markPermIdle();
+    } finally {
+        retireMessageToolReply();
+    }
 }
 // ---------------------------------------------------------------------------
 // System command dispatch
@@ -84,7 +88,7 @@ async function dispatchPermissionNotification(dc, permissionError, replyToMessag
  */
 async function dispatchSystemCommand(dc, ctxPayload, replyToMessageId) {
     let delivered = false;
-    const suppressToolDetails = isLifecycleSessionCommand(dc.ctx.content);
+    const suppressToolDetails = isLifecycleSessionCommand(ctxPayload.CommandBody);
     dc.log(`feishu[${dc.account.accountId}]: detected system command, using plain-text dispatch`);
     log.info('system command detected, plain-text dispatch');
     await dc.core.channel.reply.dispatchReplyWithBufferedBlockDispatcher({

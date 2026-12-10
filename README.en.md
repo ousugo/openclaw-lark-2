@@ -209,7 +209,7 @@ flowchart LR
 Requirements: OpenClaw ≥ 2026.8.1, `lark-cli` (`npm i -g @larksuite/cli`), exec enabled for the agent.
 
 ```bash
-openclaw plugins install clawhub:@mirr0ch1/openclaw-lark-2 --accept-capabilities
+openclaw plugins install npm:@ousugo/openclaw-lark-2 --force --accept-capabilities
 openclaw config set channels.feishu.appId cli_xxx
 openclaw config set channels.feishu.appSecret xxx
 # then in Feishu: /feishu larkcli sync   (idempotent; adopts existing profiles)

@@ -47,6 +47,7 @@ export declare function streamCardContent(params: {
  * @param params.sequence - Monotonically increasing sequence number.
  */
 export declare function updateCardKitCard(params: {
+    requireAck?: boolean;
     cfg: ClawdbotConfig;
     cardId: string;
     card: Record<string, unknown>;
@@ -82,6 +83,7 @@ export declare function sendCardByCardId(params: {
  * behaviour (forwarding, interaction callbacks, etc.).
  */
 export declare function setCardStreamingMode(params: {
+    requireAck?: boolean;
     cfg: ClawdbotConfig;
     cardId: string;
     streamingMode: boolean;

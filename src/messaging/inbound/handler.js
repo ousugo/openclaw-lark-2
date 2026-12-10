@@ -221,7 +221,7 @@ async function handleFeishuMessage(params) {
         return explicitSenderPolicy === 'open' ? ['*'] : [];
     })();
     const { commandAuthorized } = await (0, sdk_compat_1.resolveSenderCommandAuthorization)({
-        rawBody: ctx.content,
+        rawBody: ctx.commandText ?? '',
         cfg: accountScopedCfg,
         isGroup,
         dmPolicy,

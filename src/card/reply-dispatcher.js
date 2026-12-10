@@ -29,6 +29,8 @@ const reply_mode_1 = require("./reply-mode.js");
 const streaming_card_controller_1 = require("./streaming-card-controller.js");
 const ask_user_gateway_card_1 = require("./ask-user-gateway-card.js");
 const unavailable_guard_1 = require("./unavailable-guard.js");
+const activeReplies = require("./active-message-tool-replies.js");
+const { normalizeFeishuTarget } = require("../core/targets.js");
 const log = (0, lark_logger_1.larkLogger)('card/reply-dispatcher');
 // ---------------------------------------------------------------------------
 // Public API
@@ -115,6 +117,30 @@ function createFeishuReplyDispatcher(params) {
             deliverFallbackText,
         })
         : null;
+    let finalAttempt;
+    const retireMessageToolReply = () => activeReplies.retire(account.accountId, sessionKey, sendFinal);
+    const sendFinal = async (send, ctx) => {
+        const to = normalizeFeishuTarget(send.to);
+        const sourceMessage = ctx.toolContext?.currentMessageId;
+        if (finalAttempt || controller.isTerminalPhase || !to || (to !== chatId && !(chatType === 'p2p' && to === params.senderOpenId)) ||
+            ctx.reply?.source === 'explicit' ||
+            (ctx.reply && ctx.reply.replyToId !== replyToMessageId) ||
+            (send.replyToMessageId && send.replyToMessageId !== replyToMessageId) ||
+            (sourceMessage != null && String(sourceMessage) !== replyToMessageId) ||
+            send.threadId !== threadId ||
+            (chatType !== 'p2p' && !ctx.reply && !(send.replyInThread && send.replyToMessageId))) {
+            return undefined;
+        }
+        // Claim synchronously. Only a mismatch (never a provider error) may fall through.
+        retireMessageToolReply();
+        finalAttempt = { text: send.text, accepted: false };
+        const messageId = await controller.finishMessageToolReply(send.text);
+        finalAttempt.accepted = true;
+        return { ok: true, chatId: to, messageId, receipt: {
+            primaryPlatformMessageId: messageId, platformMessageIds: [messageId], sentAt: Date.now(),
+            parts: [{ index: 0, kind: 'card', platformMessageId: messageId, replyToId: replyToMessageId, threadId }],
+        } };
+    };
     // ---- Static mode unavailable guard ----
     // In streaming mode the controller owns its own guard; in static mode
     // we still need unavailable-message detection for typing and deliver.
@@ -207,6 +233,7 @@ function createFeishuReplyDispatcher(params) {
                 textPreview: payload.text?.slice(0, 100),
                 kind: meta?.kind,
             });
+
             if (shouldSkip('deliver.entry'))
                 return;
             // ---- Gateway ask_user question ----
@@ -300,6 +327,13 @@ function createFeishuReplyDispatcher(params) {
                 : payload.mediaUrl
                     ? [payload.mediaUrl]
                     : [];
+            const separateFinal = finalAttempt && meta?.kind === 'final';
+            if (separateFinal && payload.text === finalAttempt.text && !payloadMediaUrls.length &&
+                !payload.isError && !payload.isReasoning && !payload.interactive && !payload.presentation &&
+                !payload.channelData && !payload.btw && !payload.audioAsVoice) {
+                log.debug(finalAttempt.accepted ? 'deliver: duplicate final' : 'deliver: not retrying unconfirmed final');
+                return;
+            }
             if (!text.trim() && !reasoningText.trim() && payloadMediaUrls.length === 0) {
                 log.debug('deliver: empty text and no media, skipping');
                 return;
@@ -312,7 +346,7 @@ function createFeishuReplyDispatcher(params) {
                 }
                 // 静态模式（activityOnly）：文本/推理由下方静态 deliver 发送，
                 // 卡片仅用于展示工具活动，不能把最终回复吞进卡片。
-                if (!controller.activityOnly) {
+                if (!controller.activityOnly && !controller.isTerminalPhase && !separateFinal) {
                     const controllerText = reasoningText.trim() ? reasoningText : text;
                     if (controllerText.trim()) {
                         await controller.ensureCardCreated();
@@ -490,11 +524,24 @@ function createFeishuReplyDispatcher(params) {
         },
     });
     // ---- Abort card (delegates to controller or no-op for static) ----
-    const abortCard = controller ? () => controller.abortCard() : async () => { };
+    const abortCard = async () => {
+        retireMessageToolReply();
+        await controller?.abortCard();
+    };
     return {
         dispatcher,
+        retireMessageToolReply,
         replyOptions: {
             ...replyOptions,
+            onPreparedAgentRunStart: (...args) => {
+                if (useStreamingCards && sessionKey && !finalAttempt && !controller.isTerminalPhase)
+                    activeReplies.register(account.accountId, sessionKey, sendFinal);
+                return replyOptions.onPreparedAgentRunStart?.(...args);
+            },
+            onAgentRunTerminalOutcome: (...args) => {
+                retireMessageToolReply();
+                return replyOptions.onAgentRunTerminalOutcome?.(...args);
+            },
             ...(controller
                 ? {
                     shouldEmitToolResult: () => false,
@@ -520,6 +567,7 @@ function createFeishuReplyDispatcher(params) {
         },
         markDispatchIdle,
         markFullyComplete: () => {
+            retireMessageToolReply();
             dispatchFullyComplete = true;
             controller?.markFullyComplete();
         },

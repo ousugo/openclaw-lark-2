@@ -231,7 +231,7 @@ async function handleMessageEvent(ctx, data) {
             // reply dispatcher for this chat, fire abortCard() immediately
             // (before the message enters the serial queue) so the streaming
             // card is terminated without waiting for the current task.
-            const abortText = (0, abort_detect_1.extractRawTextFromEvent)(event);
+            const abortText = (0, abort_detect_1.extractRawTextFromEvent)(event, botOpenId);
             if (abortText && (0, abort_detect_1.isLikelyAbortText)(abortText)) {
                 const queueKey = (0, chat_queue_1.buildQueueKey)(accountId, chatId, threadId);
                 if ((0, chat_queue_1.hasActiveTask)(queueKey)) {

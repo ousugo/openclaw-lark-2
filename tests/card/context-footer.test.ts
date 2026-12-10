@@ -11,14 +11,17 @@ function render(footer?: { runtimeIdentity?: boolean; context?: boolean }, usage
   return card.elements.find(el => el.text_size === 'notation')?.content;
 }
 
-it('shows the current percentage without any footer configuration', () => {
-  expect(render()).toBe('11%');
+const identityLine = 'Agent: main | Model: sample | Provider: example';
+
+it('shows identity and percentage together without any footer configuration', () => {
+  expect(render()).toBe(`${identityLine} · 11%`);
 });
-it('appends the percentage to the existing identity line', () => {
-  expect(render({ runtimeIdentity: true })).toBe('Agent: main | Model: sample | Provider: example · 11%');
+it('allows either footer to be disabled independently', () => {
+  expect(render({ runtimeIdentity: false })).toBe('11%');
+  expect(render({ context: false })).toBe(identityLine);
+  expect(render({ runtimeIdentity: false, context: false })).toBeUndefined();
 });
-it('respects opt-out and omits stale or unusable measurements', () => {
-  expect(render({ context: false })).toBeUndefined();
-  expect(render(undefined, { ...metrics, totalTokensFresh: false })).toBeUndefined();
-  expect(render(undefined, { ...metrics, contextTokens: 0 })).toBeUndefined();
+it('omits stale or unusable measurements but keeps the identity', () => {
+  expect(render(undefined, { ...metrics, totalTokensFresh: false })).toBe(identityLine);
+  expect(render(undefined, { ...metrics, contextTokens: 0 })).toBe(identityLine);
 });

@@ -28,6 +28,9 @@ const native_card_1 = require("../../card/native-card.js");
 const pins_1 = require("./pins.js");
 const deliver_1 = require("./deliver.js");
 const media_1 = require("./media.js");
+const { parseFeishuRouteTarget, normalizeFeishuTarget } = require("../../core/targets.js");
+const { withFeishuSendContext } = require("./send-context.js");
+const activeReplies = require("../../card/active-message-tool-replies.js");
 const log = (0, lark_logger_1.larkLogger)('outbound/actions');
 const FEISHU_SEND_TEXT_DESCRIPTION = 'Text to send as a separate Feishu message. During a normal Feishu streaming-card reply, do not call send just to repeat or finalize the same answer; return the final answer normally so the active card can be completed by the reply dispatcher. Use send only when the user explicitly needs an additional separate message.';
 const FEISHU_MESSAGE_TOOL_SCHEMA = {
@@ -107,8 +110,9 @@ function parseCardParam(raw) {
  * When `toolContext` is provided, thread context is inherited so that replies
  * are routed to the correct thread.
  */
-function readFeishuSendParams(params, toolContext) {
-    const to = (0, param_readers_1.readStringParam)(params, 'to') ?? '';
+function readFeishuSendParams(params, toolContext, reply) {
+    const to = (0, param_readers_1.readStringParam)(params, 'to') ?? (0, param_readers_1.readStringParam)(params, 'target') ?? '';
+    const route = parseFeishuRouteTarget(to);
     const text = (0, param_readers_1.readStringParam)(params, 'message', { allowEmpty: true }) ??
         (0, param_readers_1.readStringParam)(params, 'text', { allowEmpty: true }) ??
         '';
@@ -119,10 +123,24 @@ function readFeishuSendParams(params, toolContext) {
     const fileName = (0, param_readers_1.readStringParam)(params, 'fileName') ?? (0, param_readers_1.readStringParam)(params, 'name');
     // Thread routing: when targeting the current chat (or unspecified),
     // inherit thread context from SDK toolContext.
-    const sameChat = !to || to === toolContext?.currentChannelId;
-    const replyInThread = sameChat && Boolean(toolContext?.currentThreadTs);
-    const replyToMessageId = (0, param_readers_1.readStringParam)(params, 'replyTo') ??
-        (replyInThread && toolContext?.currentMessageId ? String(toolContext.currentMessageId) : undefined);
+    const sameChat = !to || [toolContext?.currentChannelId, toolContext?.currentMessagingTarget]
+        .some(id => id && normalizeFeishuTarget(id) === normalizeFeishuTarget(to));
+    const topLevel = params.topLevel === true || params.threadId === null;
+    const explicitThread = params.threadId ?? route.threadId;
+    const threadId = topLevel ? undefined : explicitThread ?? (sameChat ? toolContext?.currentThreadTs : undefined);
+    const differentThread = explicitThread && explicitThread !== toolContext?.currentThreadTs;
+    const explicitQuote = (0, param_readers_1.readStringParam)(params, 'replyTo');
+    // The SDK can mirror an implicit source quote into params.replyTo. It is
+    // not a destination selected by the caller and must not override `to`.
+    const independentQuote = reply?.source === 'implicit' && explicitQuote === reply.replyToId ? undefined : explicitQuote;
+    const inheritedQuote = !topLevel && sameChat && !differentThread ? reply?.replyToId : undefined;
+    let replyToMessageId = route.replyToMessageId ?? independentQuote ?? (reply?.source === 'explicit' ? reply.replyToId : inheritedQuote);
+    if (threadId && !replyToMessageId) {
+        if (sameChat && !differentThread && toolContext?.currentMessageId) replyToMessageId = String(toolContext.currentMessageId);
+        else if (String(threadId).startsWith('om_')) replyToMessageId = String(threadId);
+        else throw new Error('Feishu thread delivery requires a reply message ID in the requested thread');
+    }
+    const replyInThread = Boolean(threadId);
     const card = parseCardParam(params.card);
     return {
         to,
@@ -131,10 +149,15 @@ function readFeishuSendParams(params, toolContext) {
         fileName: fileName ?? undefined,
         replyToMessageId: replyToMessageId ?? undefined,
         replyInThread,
+        threadId,
         card,
     };
 }
 // ---------------------------------------------------------------------------
+// Keep local-image references on ordinary delivery, not in the card renderer.
+function looksLikeLocalImage(text) {
+    return /^(?:file:\/\/|~?[\\/]|\.{1,2}[\\/]|[A-Za-z]:[\\/])[^\r\n]+\.(?:png|jpe?g|gif|webp|bmp|tiff?|heic|avif)$/i.test(text.trim());
+}
 // Adapter
 // ---------------------------------------------------------------------------
 exports.feishuMessageActions = {
@@ -157,8 +180,22 @@ exports.feishuMessageActions = {
         log.info(`handleAction: action=${action}, accountId=${aid ?? 'default'}`);
         try {
             switch (action) {
-                case 'send':
-                    return await deliverMessage(cfg, readFeishuSendParams(params, toolContext), aid, ctx.mediaLocalRoots);
+                case 'send': {
+                    const send = readFeishuSendParams(params, toolContext, ctx.reply);
+                    if (ctx.sessionKey && params.final !== false && params.topLevel !== true && params.threadId !== null &&
+                        (!params.replyTo || ctx.reply?.source === 'implicit' && params.replyTo === ctx.reply.replyToId) &&
+                        !send.to.includes('#') && !looksLikeLocalImage(send.text) && !send.mediaUrl && !params.card && send.text.trim() &&
+                        !(0, deliver_1.detectCardJson)(send.text)) {
+                        const account = (0, accounts_1.getLarkAccount)(cfg, aid);
+                        const active = activeReplies.lookup(account.accountId, ctx.sessionKey);
+                        const result = active && await withFeishuSendContext({
+                            signal: ctx.abortSignal, assertDirectAdapterHandoff: ctx.assertDirectAdapterHandoff,
+                            onPlatformSendDispatch: ctx.onPlatformSendDispatch,
+                        }, () => active(send, ctx));
+                        if (result) return (0, sdk_compat_1.jsonResult)(result);
+                    }
+                    return await deliverMessage(cfg, send, aid, ctx.mediaLocalRoots);
+                }
                 case 'react':
                     return await handleReact(cfg, params, aid);
                 case 'reactions':

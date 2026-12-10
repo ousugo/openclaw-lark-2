@@ -307,7 +307,7 @@ async function sendCardFeishu(params) {
 async function updateCardFeishu(params) {
     const { cfg, messageId, card, accountId } = params;
     const client = lark_client_1.LarkClient.fromCfg(cfg, accountId).sdk;
-    await (0, message_unavailable_1.runWithMessageUnavailableGuard)({
+    const response = await (0, message_unavailable_1.runWithMessageUnavailableGuard)({
         messageId,
         operation: 'im.message.patch(interactive)',
         fn: () => (0, send_rate_limit_1.feishuSendRequest)(() => client.im.message.patch({
@@ -319,6 +319,7 @@ async function updateCardFeishu(params) {
             },
         }), 'im.message.patch(interactive)'),
     });
+    if (params.requireAck && response?.code !== 0) throw new Error('Feishu IM card update was not confirmed');
 }
 // ---------------------------------------------------------------------------
 // buildMarkdownCard

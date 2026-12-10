@@ -57,6 +57,13 @@ function recordToolUseStart(params) {
             return;
         }
     }
+    // The channel callback and the tool hook can announce the same call in either order.
+    const existing = state.steps[findToolCallIndex(state.steps, toolName, toolCallId)];
+    if (existing) {
+        existing.runId ??= runId;
+        existing.params ??= sanitizeTraceValue(toolParams, 0, { source: 'params' });
+        return;
+    }
     const now = Date.now();
     if (state.steps.length >= MAX_STEPS_PER_SESSION) {
         state.steps.splice(0, state.steps.length - MAX_STEPS_PER_SESSION + 1);
@@ -91,11 +98,15 @@ function recordToolUseEnd(params) {
         const step = state.steps[pendingIndex];
         if (!step)
             return;
-        step.status = error ? 'error' : 'success';
-        step.result = sanitizeTraceValue(result, 0, { source: 'result' });
-        step.error = error ? (0, reasoning_utils_1.truncateText)(error, 160) : undefined;
-        step.durationMs = durationMs;
-        step.finishedAt = now;
+        // Duplicate terminal notifications may carry different amounts of detail.
+        step.toolCallId ??= toolCallId || undefined;
+        if (error && (!step.error || step.error === 'tool failed'))
+            step.error = (0, reasoning_utils_1.truncateText)(error, 160);
+        step.status = step.error ? 'error' : 'success';
+        if (result !== undefined)
+            step.result = sanitizeTraceValue(result, 0, { source: 'result' });
+        step.durationMs = durationMs ?? step.durationMs;
+        step.finishedAt ??= now;
         if (!step.params && sanitizedParams) {
             step.params = sanitizedParams;
         }
@@ -137,21 +148,18 @@ function getToolUseTraceSteps(sessionKey) {
         return { ...step };
     });
 }
+function findToolCallIndex(steps, toolName, toolCallId) {
+    return toolCallId ? steps.findIndex(step => step.toolCallId === toolCallId && step.toolName === toolName) : -1;
+}
 function findPendingStepIndex(steps, toolName, params, toolCallId) {
-    if (toolCallId) {
-        for (let index = steps.length - 1; index >= 0; index -= 1) {
-            const step = steps[index];
-            if (!step || step.status !== 'running')
-                continue;
-            if (step.toolCallId === toolCallId)
-                return index;
-        }
-    }
+    const exact = findToolCallIndex(steps, toolName, toolCallId);
+    if (exact >= 0)
+        return exact;
     const normalizedToolName = (0, reasoning_utils_1.normalizeToolName)(toolName);
     const paramsKey = fingerprintTraceValue(params);
     for (let index = steps.length - 1; index >= 0; index -= 1) {
         const step = steps[index];
-        if (!step || step.status !== 'running')
+        if (!step || step.status !== 'running' || (toolCallId && step.toolCallId))
             continue;
         if ((0, reasoning_utils_1.normalizeToolName)(step.toolName) !== normalizedToolName)
             continue;
@@ -161,7 +169,7 @@ function findPendingStepIndex(steps, toolName, params, toolCallId) {
     }
     for (let index = steps.length - 1; index >= 0; index -= 1) {
         const step = steps[index];
-        if (!step || step.status !== 'running')
+        if (!step || step.status !== 'running' || (toolCallId && step.toolCallId))
             continue;
         if ((0, reasoning_utils_1.normalizeToolName)(step.toolName) !== normalizedToolName)
             continue;

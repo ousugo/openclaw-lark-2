@@ -21,6 +21,7 @@ interface TerminalCardContentInput {
 }
 export declare class StreamingCardController {
     private phase;
+    private messageToolClaimed;
     private cardKit;
     private text;
     private reasoning;
@@ -95,6 +96,7 @@ export declare class StreamingCardController {
     onError(err: unknown, info: {
         kind: string;
     }): Promise<void>;
+    finishMessageToolReply(text: string): Promise<string>;
     onIdle(): Promise<void>;
     markFullyComplete(): void;
     abortCard(): Promise<void>;
