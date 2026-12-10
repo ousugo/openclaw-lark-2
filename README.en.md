@@ -291,6 +291,18 @@ The `feishu-cli` skill carries the routing table; details come from `lark-cli <d
 ## Changelog
 
 <details open>
+<summary><b>2026.12.10</b> · 2026-12-10 · Commands use the sender’s own text; final Codex replies can update the original card</summary>
+
+- **Command handling:** Mention display names remain visible to the agent but are not treated as commands from the sender. Commands such as `/status` still work in plain text and Markdown posts.
+- **Single-card replies:** When Codex sends final text through `message.send` and the session and reply target match the active streaming card, the plugin updates that card and waits for Feishu to confirm delivery. Messages to another chat are sent separately and do not inherit the source message as their reply target.
+- **Direct-chat routing:** When replying to an `oc_…` chat ID, the plugin distinguishes direct chats from groups. A confirmed one-to-one reply uses the other person’s existing session history; an inconclusive lookup keeps the previous route.
+- **Tool steps:** Two start notifications for the same `toolCallId` appear as one step. Separate calls to the same tool still appear separately.
+
+**Tests:** All **607 tests across 74 files** passed on OpenClaw `2026.12.7`. See the [npm package](https://www.npmjs.com/package/@ousugo/openclaw-lark-2/v/2026.12.10).
+
+</details>
+
+<details>
 <summary><b>2026.10.14</b> · 2026-10-27 · Review fixes: the outbound payload no longer loses media or the reply target, inbound paths run core's capability adaptation</summary>
 
 **Fixes**
