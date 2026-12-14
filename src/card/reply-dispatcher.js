@@ -357,7 +357,7 @@ function createFeishuReplyDispatcher(params) {
                                 await controller.onReasoningStream({ ...payload, text: controllerText });
                                 return;
                             }
-                            await controller.onDeliver({ ...payload, text: controllerText });
+                            await controller.onDeliver({ ...payload, text: controllerText }, meta);
                             return;
                         }
                         // Card creation failed — fall through to static delivery
@@ -560,6 +560,7 @@ function createFeishuReplyDispatcher(params) {
             ...(controller
                 ? {
                     onReasoningStream: (payload) => controller.onReasoningStream(payload),
+                    onAssistantMessageStart: (index) => controller.onAssistantMessageStart(index),
                     onPartialReply: (payload) => controller.onPartialReply(payload),
                     onToolStart: (payload) => controller.onToolStart(payload),
                 }

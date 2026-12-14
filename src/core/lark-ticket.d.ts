@@ -23,7 +23,9 @@ export interface LarkTicket {
  * `fn` will inherit the context and can access it via {@link getTicket}.
  */
 export declare function withTicket<T>(ticket: LarkTicket, fn: () => T | Promise<T>): T | Promise<T>;
-/** Return the current ticket, or `undefined` if not inside withTicket. */
+/** Register a turn-scoped host reader and return the account cleanup callback. */
+export declare function bindVerifiedTicketReader(accountId: string, read: () => LarkTicket | undefined): () => void;
+/** Return the ordinary or host-verified ticket for the current turn, if any. */
 export declare function getTicket(): LarkTicket | undefined;
 /** Milliseconds elapsed since the current ticket was created, or 0. */
 export declare function ticketElapsed(): number;

@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="./tests"><img src="https://img.shields.io/badge/tests%20%402026.12.4-553%20passed-2ea44f?style=flat-square" alt="553 tests passed for the 2026.12.4 release"></a>
+  <a href="./tests"><img src="https://img.shields.io/badge/tests%20%402026.12.14-626%20passed-2ea44f?style=flat-square" alt="626 tests passed for 2026.12.14"></a>
   <a href="./src/tools/auth.js"><img src="https://img.shields.io/badge/plugin%20tools-1-6e7781?style=flat-square" alt="1 plugin tool: feishu_auth"></a>
   <img src="https://img.shields.io/badge/Feishu%20%2F%20Lark-channel-3370FF?style=flat-square" alt="Feishu / Lark channel">
   <a href="https://www.npmjs.com/package/@ousugo/openclaw-lark-2?activeTab=versions"><img src="https://img.shields.io/badge/downloads-npm%20stats-8A2BE2?style=flat-square" alt="View npm package download statistics"></a>
@@ -47,6 +47,21 @@
 最终流式卡片默认显示回复身份：`Agent: … | Model: … | Provider: …`。
 设置 `channels.feishu.footer.runtimeIdentity: false` 可单独关闭身份脚注，不影响上下文占比。身份来自当前回复；尚未选定模型时省略相应字段。工具步骤仍更新在原卡片上。
 
+## 注意事项：何时需要修改 OpenClaw 源码
+
+**普通收发、引用回复、流式卡片和可选页脚无需修改 OpenClaw。** 在同一轮中，如果助手先解释、再调用工具、最后给出答案，插件会根据消息序号保留前文，用定稿替换对应的草稿。私聊引用不会被当成群话题。
+
+- **多段流式回复：先检查事件。** 如果运行时在每条助手消息开始时调用 `onAssistantMessageStart(index)`，并在 `deliver` 的第二个参数中传入 `{ kind: "final", assistantMessageIndex: index }`，无需改动。若缺失，先升级运行时或修改自定义回复转发层，同时传递这两个信号。只有在核心本身不提供它们且无法升级时，才需修改 OpenClaw 的消息开始事件和最终回复派发逻辑。序号必须是同一轮内对应的非负整数。旧运行时没有开始事件时，插件仍按文本长度推测分段，无法可靠区分缩短的草稿和新消息。
+- **宿主验证的私聊：必须扩展 OpenClaw。** 本仓库只提供[插件适配器](./src/channel/verified-dm.js)和[接口定义](./src/channel/types.d.ts)。`localVerifiedDm` 不是官方配置项，安装插件不会授予 Owner 权限。没有该扩展时走普通消息流程。
+
+需要宿主验证时，请在 OpenClaw 源码中同步处理以下三处：
+
+1. **Gateway 账号启动。** 在 [OpenClaw 2026.12.10 的 `startAccount` 调用处](https://github.com/openclaw/openclaw/blob/v2026.12.10/src/gateway/server-channels.ts#L764)，确认插件完整性和账号绑定后，仅向获准的账号注入 `ctx.localVerifiedDm`。账号停止时清理对应资源。
+2. **身份验证与执行。** `offer(messageId)` 只接收消息标识。宿主须从飞书重新获取原消息，核验租户、应用、会话、发送者、时效及引用或话题关系，去重后按宿主策略执行受限操作。不得把插件传入的内容当作授权。仅返回 `legacy` 时才继续普通派发；`host`、`uncertain` 或异常均不再派发，避免重复执行。
+3. **回复与清理。** 用 `attach` 注册卡片渲染回调；`getTicket()` 只能返回当前账号、本轮有效的上下文。宿主应在特权上下文之外调用渲染回调，转发消息序号、进度和最终回复，处理取消，并在成功或异常时结束派发、释放卡片资源。
+
+升级后请重新核对这些接口并测试普通、引用、重复及未授权消息。如果宿主固定了插件文件摘要，需先审查新版本，再同步更新信任记录。请修改源码并重新构建，不要依赖打包后带哈希的文件名。
+
 ## 重要通知
 
 > [!IMPORTANT]
@@ -54,6 +69,7 @@
 
 ## 目录
 
+- [注意事项：何时需要修改 OpenClaw 源码](#注意事项何时需要修改-openclaw-源码)
 - [三方对比](#三方对比)
 - [富文本与交互按钮](#富文本与交互按钮)
 - [架构](#架构)
@@ -304,6 +320,17 @@ openclaw plugins enable openclaw-lark-2 --accept-capabilities
 ## 更新日志
 
 <details open>
+<summary><b>2026.12.14</b> · 2026-12-14 · 多段流式回复、私聊引用与可选宿主验证</summary>
+
+- 按助手消息序号更新原卡，保留前文，修正草稿缩短、重复开始事件和静默续写时的显示。
+- 私聊引用不再传递群话题标识。普通回复和权限通知优先使用 `withReplyDispatcher`，兼容旧运行时，并在异常后清理派发状态。
+- 新增可选的宿主验证私聊适配器，不包含宿主实现。接入前请阅读[注意事项](#注意事项何时需要修改-openclaw-源码)。
+
+**验证**：在 OpenClaw `2026.12.10` 下，75 个文件中的 626 项插件测试全部通过。宿主接口使用测试替身，不代表真实飞书端到端验收。
+
+</details>
+
+<details>
 <summary><b>2026.12.10</b> · 2026-12-10 · 命令只识别发送者输入的文字，Codex 最终回复可更新原卡</summary>
 
 - **命令识别**：`@` 提及的显示名对 Agent 仍然可见，但不会被当作发送者输入的命令。普通文本和 Markdown 富文本中的 `/status` 仍可正常使用。

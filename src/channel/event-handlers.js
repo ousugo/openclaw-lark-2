@@ -128,6 +128,9 @@ async function dispatchFeishuMessage(ctx, event, processingClaim, admissionLifec
             },
             task: async () => {
                 try {
+                    if (ctx.localVerifiedDm && await require('./verified-dm.js').offerVerifiedDm(ctx.localVerifiedDm, event, error)) {
+                        return;
+                    }
                     await (0, lark_ticket_1.withTicket)({
                         messageId: msgId,
                         chatId,

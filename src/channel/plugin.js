@@ -356,12 +356,19 @@ exports.feishuPlugin = {
             const port = account.config?.webhookPort ?? null;
             ctx.setStatus({ accountId: ctx.accountId, port });
             ctx.log?.info(`starting feishu[${ctx.accountId}] (mode: ${account.config?.connectionMode ?? 'websocket'})`);
-            return monitorFeishuProvider({
-                config: ctx.cfg,
-                runtime: ctx.runtime,
-                abortSignal: ctx.abortSignal,
-                accountId: ctx.accountId,
-            });
+            const lane = ctx.localVerifiedDm;
+            const detach = lane && require('./verified-dm.js').attachVerifiedDm(lane, ctx.accountId);
+            try {
+                await monitorFeishuProvider({
+                    config: ctx.cfg,
+                    runtime: ctx.runtime,
+                    abortSignal: ctx.abortSignal,
+                    accountId: ctx.accountId,
+                    localVerifiedDm: lane,
+                });
+            } finally {
+                detach?.();
+            }
         },
         stopAccount: async (ctx) => {
             ctx.log?.info(`stopping feishu[${ctx.accountId}]`);

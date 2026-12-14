@@ -8,6 +8,7 @@ const sdkReply = require("openclaw/plugin-sdk/reply-runtime");
 afterEach(() => vi.restoreAllMocks());
 
 function setup(options: Record<string, unknown> = {}) {
+  let deliver: (payload: object, info: object) => Promise<void>;
   const cfg = { channels: { feishu: { streaming: true, replyMode: "streaming", footer: { context: false, runtimeIdentity: true } } } };
   const sessionKey = "agent:test:feishu:direct:ou_peer";
   const result = (message_id: string) => ({ code: 0, data: { message_id, chat_id: "oc_chat" } });
@@ -21,7 +22,10 @@ function setup(options: Record<string, unknown> = {}) {
   vi.spyOn(LarkClient, "fromCfg").mockReturnValue({ sdk });
   vi.spyOn(LarkClient, "runtime", "get").mockReturnValue({ channel: {
     text: { resolveTextChunkLimit: () => 4000, resolveChunkMode: () => "length", chunkTextWithMode: (s: string) => [s] },
-    reply: { createReplyDispatcherWithTyping: sdkReply.createReplyDispatcherWithTyping, resolveHumanDelayConfig: () => ({ mode: "off" }) },
+    reply: { createReplyDispatcherWithTyping: (opts: { deliver: typeof deliver }) => {
+      deliver = opts.deliver;
+      return sdkReply.createReplyDispatcherWithTyping(opts);
+    }, resolveHumanDelayConfig: () => ({ mode: "off" }) },
   } });
   const plan = createFeishuReplyDispatcher({ cfg, agentId: "test", accountId: "main", sessionKey,
     chatId: "oc_chat", senderOpenId: "ou_peer", replyToMessageId: "om_source", chatType: "p2p",
@@ -30,7 +34,7 @@ function setup(options: Record<string, unknown> = {}) {
   const action = (params = {}, ctx = {}) => feishuMessageActions.handleAction({ cfg, action: "send", channel: "feishu",
     accountId: "main", sessionKey, params: { to: "user:ou_peer", message: "Final answer", ...params },
     reply: { source: "implicit", replyToId: "om_source", mode: "first" }, ...ctx });
-  return { plan, action, send, settings, update };
+  return { plan, action, send, settings, update, deliver: deliver! };
 }
 
 it("returns the existing card only after the provider accepts the final answer and footer", async () => {
@@ -184,6 +188,13 @@ it.each(["dispatch", "wait"])("retires the permission notice sender on %s failur
     route: { agentId: "test", accountId: "main", sessionKey }, account: { accountId: "main" },
     accountScopedCfg: cfg, globalConfig: cfg, log() {}, core: { channel: { reply: {
       formatAgentEnvelope: ({ body }) => body, finalizeInboundContext: sdkReply.finalizeInboundContext,
+      withReplyDispatcher: async ({ dispatcher, run }: {
+        dispatcher: { markComplete(): void; waitForIdle(): Promise<void> };
+        run(): Promise<unknown>;
+      }) => {
+        try { return await run(); }
+        finally { dispatcher.markComplete(); await dispatcher.waitForIdle(); }
+      },
       dispatchReplyFromConfig: async ({ dispatcher, replyOptions }) => {
         replyOptions.onPreparedAgentRunStart?.({ runId: "test" });
         if (failure === "dispatch") throw Error("notice failed");
@@ -204,4 +215,57 @@ it("leaves normal dispatcher completion on its original card", async () => {
   await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
   expect(update.mock.calls[0][0].data.card.data).toContain("Normal final");
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("indexed stream keeps earlier prose when a longer continuation arrives", async () => {
+  const { plan, deliver, send, update } = setup();
+  const opts = plan.replyOptions;
+  opts.onAssistantMessageStart?.(0);
+  await opts.onPartialReply({ text: "First sentence." });
+  opts.onAssistantMessageStart?.(1);
+  await opts.onPartialReply({ text: "Second sentence, still changing" });
+  await deliver({ text: "Second sentence, now final." }, { kind: "final", assistantMessageIndex: 1 });
+  plan.markFullyComplete();
+  plan.markDispatchIdle();
+  await vi.waitFor(() => expect(update).toHaveBeenCalled());
+  const body = update.mock.calls.at(-1)![0].data.card.data;
+  expect(body).toContain("First sentence.\\n\\nSecond sentence, now final.");
+  expect(body).not.toContain("still changing");
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  { name: "retained final after a silent continuation", index: 1, next: "NO_REPLY", expected: "Intro.\n\nAnswer." },
+  { name: "shorter revision and a later answer", index: 2, next: "Next", expected: "Intro.\n\nFixed.\n\nAnswer." },
+  { name: "repeated preview of the same message", index: 0, next: "NO_REPLY", expected: "Answer." },
+])("indexed stream: $name", async ({ index, next, expected }) => {
+  const { plan, deliver, send, update } = setup();
+  const opts = plan.replyOptions;
+  opts.onAssistantMessageStart(0);
+  await opts.onPartialReply({ text: "Intro." });
+  opts.onAssistantMessageStart(1);
+  await opts.onPartialReply({ text: "Long draft to replace" });
+  opts.onAssistantMessageStart(1);
+  await opts.onPartialReply({ text: "Fixed." });
+  opts.onAssistantMessageStart(2);
+  await opts.onPartialReply({ text: next });
+  await deliver({ text: "Answer." }, { kind: "final", assistantMessageIndex: index });
+  plan.markFullyComplete();
+  plan.markDispatchIdle();
+  await vi.waitFor(() => expect(update).toHaveBeenCalled());
+  const body = JSON.parse(update.mock.calls.at(-1)![0].data.card.data).body;
+  expect(body.elements[0].content).toBe(expected);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("indexed stream hides a silent continuation even without a final event", async () => {
+  const { plan, update } = setup();
+  plan.replyOptions.onAssistantMessageStart(0);
+  await plan.replyOptions.onPartialReply({ text: "Visible." });
+  plan.replyOptions.onAssistantMessageStart(1);
+  for (const text of ["NO_", "NO_REPLY"]) await plan.replyOptions.onPartialReply({ text });
+  plan.markFullyComplete();
+  plan.markDispatchIdle();
+  await vi.waitFor(() => expect(update).toHaveBeenCalled());
+  expect(JSON.parse(update.mock.calls.at(-1)![0].data.card.data).body.elements[0].content).toBe("Visible.");
 });

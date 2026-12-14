@@ -14,6 +14,7 @@ exports.dispatchSystemCommand = dispatchSystemCommand;
 const lark_logger_1 = require("../../core/lark-logger.js");
 const lark_ticket_1 = require("../../core/lark-ticket.js");
 const reply_dispatcher_1 = require("../../card/reply-dispatcher.js");
+const { runReplyDispatch } = require("./dispatch-lifecycle.js");
 const presentation_delivery_1 = require("../../card/presentation-delivery.js");
 const tool_use_trace_store_1 = require("../../card/tool-use-trace-store.js");
 const send_1 = require("../outbound/send.js");
@@ -65,18 +66,17 @@ async function dispatchPermissionNotification(dc, permissionError, replyToMessag
     });
     dc.log(`feishu[${dc.account.accountId}]: dispatching permission error notification to agent`);
     try {
-        await dc.core.channel.reply.dispatchReplyFromConfig({
+        await runReplyDispatch(dc.core.channel.reply, {
             ctx: permCtx,
             cfg: dc.globalConfig,
             dispatcher: permDispatcher,
             replyOptions: permReplyOptions,
             usePublishedModelRuntime: true,
         });
-        await permDispatcher.waitForIdle();
         markPermComplete();
-        markPermIdle();
     } finally {
-        retireMessageToolReply();
+        try { markPermIdle(); }
+        finally { retireMessageToolReply(); }
     }
 }
 // ---------------------------------------------------------------------------

@@ -11,7 +11,18 @@ import type { MessageDedup } from '../messaging/inbound/dedup';
 import type { ChannelIngressLifecycle } from './ingress-lifecycle';
 import type { FeishuMessageDebounceEntry } from '../messaging/inbound/debounce';
 export type { FeishuProbeResult } from '../core/types';
+/** Optional runtime extension, never loaded from channel configuration. */
+interface VerifiedDm {
+    binding: Readonly<{ appId: string; sender: string; chat: string; tenant: string }>;
+    offer(messageId: string): Promise<'legacy' | 'host' | 'uncertain'>;
+    getTicket(): import('../core/lark-ticket').LarkTicket | undefined;
+    attach(present: (turn: Readonly<{
+        accountId: string; agentId: string; sessionKey: string; chat: string;
+        sender: string; mid: string; text: string;
+    }>) => Promise<import('../card/reply-dispatcher-types').FeishuReplyDispatcherResult & { cancel: AbortSignal }>): void;
+}
 export interface MonitorFeishuOpts {
+    localVerifiedDm?: VerifiedDm;
     config?: ClawdbotConfig;
     runtime?: RuntimeEnv;
     abortSignal?: AbortSignal;
@@ -36,6 +47,7 @@ export interface InboundDebouncer {
     drain: () => Promise<void>;
 }
 export interface MonitorContext {
+    localVerifiedDm?: VerifiedDm;
     cfg: ClawdbotConfig;
     lark: LarkClient;
     accountId: string;

@@ -76,6 +76,7 @@ async function monitorSingleAccount(params) {
     /** Per-chat history maps (used for group-chat context window). */
     const chatHistories = new Map();
     const ctx = {
+        localVerifiedDm: params.localVerifiedDm,
         get cfg() {
             return lark_client_1.LarkClient.runtime.config.current();
         },
@@ -223,6 +224,7 @@ async function monitorFeishuProvider(opts = {}) {
             throw new Error(`Feishu account "${opts.accountId}" not configured or disabled`);
         }
         await monitorSingleAccount({
+            localVerifiedDm: opts.localVerifiedDm,
             cfg,
             account,
             runtime: opts.runtime,

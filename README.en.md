@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="./tests"><img src="https://img.shields.io/badge/tests%20%402026.12.4-553%20passed-2ea44f?style=flat-square" alt="553 tests passed for the 2026.12.4 release"></a>
+  <a href="./tests"><img src="https://img.shields.io/badge/tests%20%402026.12.14-626%20passed-2ea44f?style=flat-square" alt="626 tests passed for 2026.12.14"></a>
   <a href="./src/tools/auth.js"><img src="https://img.shields.io/badge/plugin%20tools-1-6e7781?style=flat-square" alt="1 plugin tool: feishu_auth"></a>
   <img src="https://img.shields.io/badge/Feishu%20%2F%20Lark-channel-3370FF?style=flat-square" alt="Feishu / Lark channel">
   <a href="https://www.npmjs.com/package/@ousugo/openclaw-lark-2?activeTab=versions"><img src="https://img.shields.io/badge/downloads-npm%20stats-8A2BE2?style=flat-square" alt="View npm package download statistics"></a>
@@ -40,6 +40,23 @@
 
 ---
 
+## Integration notes: when to change OpenClaw source
+
+**Normal messages, quoted replies, streaming cards and optional footers need no OpenClaw changes.** If the assistant explains a step, calls a tool and then answers, the card uses message indexes to keep the explanation and replace the right draft. A quote in a direct chat does not turn it into a group thread.
+
+Final cards can show the agent, model, provider and context usage. Set `channels.feishu.footer.runtimeIdentity` and `channels.feishu.footer.context` to `false` to hide both parts.
+
+- **Multi-message streaming: check the events first.** No patch is needed if the runtime calls `onAssistantMessageStart(index)` for each assistant message and passes `{ kind: "final", assistantMessageIndex: index }` as the second argument to `deliver`. If either is missing, upgrade the runtime or fix any custom reply adapter to forward both. Change OpenClaw’s message-start and final-delivery code only if the core lacks these signals and you cannot upgrade. Use matching non-negative integers within a turn. Without start events, the plugin still uses text length and cannot reliably tell a shorter draft from a new message.
+- **Host-verified direct messages require an OpenClaw extension.** This repository ships only the [plugin adapter](./src/channel/verified-dm.js) and [interface](./src/channel/types.d.ts). `localVerifiedDm` is not a standard configuration key. Installing the plugin grants no Owner privileges. Without the extension, normal routing applies.
+
+For host verification, update these three parts of OpenClaw together:
+
+1. **Gateway account startup.** At the [OpenClaw 2026.12.10 `startAccount` call](https://github.com/openclaw/openclaw/blob/v2026.12.10/src/gateway/server-channels.ts#L764), verify plugin integrity and the account binding before passing `ctx.localVerifiedDm` to the approved account only. Release account resources on shutdown.
+2. **Verification and execution.** `offer(messageId)` receives only a message identifier. The host must fetch the original from Feishu, check the tenant, app, chat, sender, freshness and any quote or topic relationship, reject duplicates and enforce its own policy for protected actions. Never treat plugin input as authorization. Only `legacy` resumes normal dispatch. The plugin does not dispatch again on `host`, `uncertain` or an exception.
+3. **Replies and cleanup.** Register a card renderer through `attach`. `getTicket()` must return context only for the active turn and account. Call the renderer outside the privileged context, forward message indexes, progress and final replies, handle cancellation and release dispatch and card resources on both success and failure.
+
+After upgrades, check these interfaces and test ordinary, quoted, duplicate and unauthorized messages. If the host pins a plugin file digest, review the new files before updating its trust record. Rebuild from source rather than relying on generated filenames containing hashes.
+
 ## Important
 
 > [!IMPORTANT]
@@ -47,6 +64,7 @@
 
 ## Table of Contents
 
+- [Integration notes: when to change OpenClaw source](#integration-notes-when-to-change-openclaw-source)
 - [Three-way comparison](#three-way-comparison)
 - [Rich text and interactive buttons](#rich-text-and-interactive-buttons)
 - [Architecture](#architecture)
@@ -291,6 +309,17 @@ The `feishu-cli` skill carries the routing table; details come from `lark-cli <d
 ## Changelog
 
 <details open>
+<summary><b>2026.12.14</b> · 2026-12-14 · Multi-message streaming, quoted replies and optional host verification</summary>
+
+- Update the original card by message index. Preserve earlier text across shorter drafts, repeated start events and silent continuations.
+- Keep group thread identifiers out of quoted direct replies. Prefer `withReplyDispatcher` for ordinary replies and permission notices, support older runtimes and clean up after errors.
+- Add an optional adapter for host-verified direct messages. The host implementation is not included. See the [integration notes](#integration-notes-when-to-change-openclaw-source).
+
+**Tests:** All 626 plugin tests across 75 files passed with OpenClaw `2026.12.10`. The host interface uses test doubles; this is not a live Feishu end-to-end test.
+
+</details>
+
+<details>
 <summary><b>2026.12.10</b> · 2026-12-10 · Commands use the sender’s own text; final Codex replies can update the original card</summary>
 
 - **Command handling:** Mention display names remain visible to the agent but are not treated as commands from the sender. Commands such as `/status` still work in plain text and Markdown posts.

@@ -20,6 +20,7 @@ const reply_history_1 = require("openclaw/plugin-sdk/reply-history");
 const lark_logger_1 = require("../../core/lark-logger.js");
 const lark_ticket_1 = require("../../core/lark-ticket.js");
 const reply_dispatcher_1 = require("../../card/reply-dispatcher.js");
+const { runReplyDispatch } = require("./dispatch-lifecycle.js");
 const presentation_card_1 = require("../../card/presentation-card.js");
 const command_menu_1 = require("../../channel/command-menu.js");
 const chat_queue_1 = require("../../channel/chat-queue.js");
@@ -241,7 +242,7 @@ async function dispatchNormalMessage(dc, ctxPayload, routing, chatHistories, his
         ? (fn) => (0, bot_peer_context_1.runWithBotPeerContext)(botPeer, fn)
         : (fn) => fn();
     try {
-        const { queuedFinal, counts } = await withBotPeer(() => dc.core.channel.reply.dispatchReplyFromConfig({
+        const { queuedFinal, counts } = await withBotPeer(() => runReplyDispatch(dc.core.channel.reply, {
             ctx: ctxPayload,
             cfg: dc.globalConfig,
             dispatcher,
@@ -252,18 +253,7 @@ async function dispatchNormalMessage(dc, ctxPayload, routing, chatHistories, his
             },
             usePublishedModelRuntime: true,
         }));
-        // Wait for all enqueued deliver() calls in the SDK's sendChain to
-        // complete before marking the dispatch as done.  Without this,
-        // dispatchReplyFromConfig() may return while the final deliver() is
-        // still pending in the Promise chain, causing markFullyComplete() to
-        // block it and leaving completedText incomplete — which in turn makes
-        // the streaming card's final update show truncated content.
-        //
-        // Run under withBotPeer too so any deliveries flushed during waitForIdle
-        // still see the peer context.
-        await withBotPeer(() => dispatcher.waitForIdle());
         markFullyComplete();
-        markDispatchIdle();
         // Clean up consumed history entries
         if (dc.isGroup && historyKey && chatHistories) {
             (0, reply_history_1.clearHistoryEntriesIfEnabled)({
@@ -276,8 +266,11 @@ async function dispatchNormalMessage(dc, ctxPayload, routing, chatHistories, his
         log.info(`dispatch complete (replies=${counts.final}, elapsed=${(0, lark_ticket_1.ticketElapsed)()}ms)`);
     }
     finally {
-        retireMessageToolReply();
-        (0, chat_queue_1.unregisterActiveDispatcher)(queueKey);
+        try { markDispatchIdle(); }
+        finally {
+            try { retireMessageToolReply(); }
+            finally { (0, chat_queue_1.unregisterActiveDispatcher)(queueKey); }
+        }
     }
 }
 // ---------------------------------------------------------------------------
@@ -390,7 +383,8 @@ async function dispatchToAgent(params) {
             } } : {}),
             ...(0, dispatch_builders_1.buildFeishuIdentityFields)(params.ctx, params.botOpenId),
             ...(groupSystemPrompt ? { GroupSystemPrompt: groupSystemPrompt } : {}),
-            ...(dc.ctx.threadId ? { MessageThreadId: dc.ctx.threadId } : {}),
+            // A quoted direct message can carry a thread marker without changing the card target.
+            ...(dc.isGroup && dc.ctx.threadId ? { MessageThreadId: dc.ctx.threadId } : {}),
         },
     });
     // 9a. Intercept /feishu commands for i18n multi-locale card dispatch

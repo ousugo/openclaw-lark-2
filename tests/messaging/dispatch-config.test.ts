@@ -143,6 +143,20 @@ describe("dispatchToAgent — core dispatch receives globalConfig", () => {
     vi.spyOn(chatQueue, "unregisterActiveDispatcher").mockImplementation(() => undefined);
   }
 
+  it("uses the host dispatcher lifecycle and keeps a direct quote on the chat card", async () => {
+    const core = makeCore(GLOBAL_CFG);
+    const lifecycle = vi.fn(({ run }: { run: () => Promise<unknown> }) => run());
+    Object.assign(core.channel.reply, { withReplyDispatcher: lifecycle });
+    LarkClient.setRuntime(core);
+    stubDispatcher();
+    await dispatch.dispatchToAgent({
+      ctx: makeCtx({ threadId: "quote" }), mediaPayload: {}, account: makeAccount(),
+      accountScopedCfg: ACCOUNT_SCOPED_CFG, cfg: GLOBAL_CFG, historyLimit: 0, skipTyping: true,
+    });
+    expect(lifecycle).toHaveBeenCalledOnce();
+    expect(core.channel.reply.dispatchReplyFromConfig.mock.calls[0][0].ctx.MessageThreadId).toBeUndefined();
+  });
+
   it("passes globalConfig and usePublishedModelRuntime to dispatchReplyFromConfig", async () => {
     const core = makeCore(GLOBAL_CFG);
     LarkClient.setRuntime(core);

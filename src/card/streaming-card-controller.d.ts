@@ -85,7 +85,8 @@ export declare class StreamingCardController {
      * Accumulates text from the SDK's deliver callbacks to build the
      * authoritative "completedText" for the final card.
      */
-    onDeliver(payload: ReplyPayload): Promise<void>;
+    onDeliver(payload: ReplyPayload, meta?: { kind: string; assistantMessageIndex?: number }): Promise<void>;
+    onAssistantMessageStart(index?: number): void;
     onReasoningStream(payload: ReplyPayload): Promise<void>;
     onToolStart(payload: {
         name?: string;

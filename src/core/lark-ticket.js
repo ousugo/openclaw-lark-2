@@ -29,12 +29,25 @@ const store = new node_async_hooks_1.AsyncLocalStorage();
 function withTicket(ticket, fn) {
     return store.run(ticket, fn);
 }
-/** Return the current ticket, or `undefined` if not inside withTicket. */
+// Keep per-account readers, never ticket values. A late stop must not detach
+// the replacement reader registered during an account restart.
+const readers = new Map();
+exports.bindVerifiedTicketReader = (accountId, read) => {
+    readers.set(accountId, read);
+    return () => {
+        if (readers.get(accountId) === read) readers.delete(accountId);
+    };
+};
 function getTicket() {
-    return store.getStore();
+    const local = store.getStore();
+    if (local) return local;
+    for (const [accountId, read] of readers) {
+        const ticket = read();
+        if (ticket?.accountId === accountId) return ticket;
+    }
 }
 /** Milliseconds elapsed since the current ticket was created, or 0. */
 function ticketElapsed() {
-    const t = store.getStore();
+    const t = getTicket();
     return t ? Date.now() - t.startTime : 0;
 }

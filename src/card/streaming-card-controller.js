@@ -54,6 +54,7 @@ class StreamingCardController {
         completedText: '',
         streamingPrefix: '',
         lastPartialText: '',
+        prefixLengths: new Map(),
         lastFlushedText: '',
     };
     reasoning = {
@@ -323,7 +324,7 @@ class StreamingCardController {
      * Accumulates text from the SDK's deliver callbacks to build the
      * authoritative "completedText" for the final card.
      */
-    async onDeliver(payload) {
+    async onDeliver(payload, meta) {
         if (!this.shouldProceed('onDeliver'))
             return;
         if (this.activityOnly)
@@ -354,6 +355,12 @@ class StreamingCardController {
             this.reasoning.accumulatedReasoningText = split.reasoningText;
         }
         const answerText = split.answerText ?? text;
+        if (meta?.kind === 'final' && !payload.isError && this.text.prefixLengths.has(meta.assistantMessageIndex)) {
+            const prefix = this.text.streamingPrefix.slice(0, this.text.prefixLengths.get(meta.assistantMessageIndex));
+            this.text.completedText = prefix ? `${prefix}\n\n${answerText}` : answerText;
+            this.text.accumulatedText = this.text.completedText;
+            return;
+        }
         // 累积 deliver 文本用于最终卡片
         this.text.completedText += (this.text.completedText ? '\n\n' : '') + answerText;
         // 没有流式数据时，用 deliver 文本显示在卡片上
@@ -463,6 +470,15 @@ class StreamingCardController {
         }
         await this.throttledCardUpdate();
     }
+    onAssistantMessageStart(index) {
+        if (this.activityOnly || !this.shouldProceed('onAssistantMessageStart') || !Number.isSafeInteger(index) || index < 0)
+            return;
+        if (this.text.prefixLengths.has(index)) return;
+        // Each indexed snapshot replaces only its own message, even if it shrinks.
+        this.text.streamingPrefix = this.text.accumulatedText;
+        this.text.prefixLengths.set(index, this.text.streamingPrefix.length);
+        this.text.lastPartialText = '';
+    }
     async onPartialReply(payload) {
         if (!this.shouldProceed('onPartialReply'))
             return;
@@ -495,8 +511,12 @@ class StreamingCardController {
                 ? Date.now() - this.reasoning.reasoningStartTime
                 : 0;
         }
-        // 检测回复边界：文本长度缩短 → 新回复开始
-        if (this.text.lastPartialText && text.length < this.text.lastPartialText.length) {
+        if (this.text.prefixLengths.size && reply_runtime_1.SILENT_REPLY_TOKEN.startsWith(text.trim())) {
+            this.text.accumulatedText = this.text.streamingPrefix;
+            return;
+        }
+        // Only legacy runtimes need to infer the boundary from a shorter snapshot.
+        if (!this.text.prefixLengths.size && this.text.lastPartialText && text.length < this.text.lastPartialText.length) {
             this.text.streamingPrefix += (this.text.streamingPrefix ? '\n\n' : '') + this.text.lastPartialText;
         }
         this.text.lastPartialText = text;
