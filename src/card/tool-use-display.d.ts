@@ -14,6 +14,7 @@ export interface ToolUseDisplayStep {
     title: string;
     detail?: string;
     iconToken: string;
+    toolGlyph?: string;
     status: ToolUseStepStatus;
     resultBlock?: ToolUseDisplayBlock;
     errorBlock?: ToolUseDisplayBlock;

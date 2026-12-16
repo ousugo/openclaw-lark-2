@@ -896,16 +896,17 @@ function buildToolUsePlaceholder(labels) {
     };
 }
 function buildToolUseStepTitleElement(step) {
+    const prefix = step.toolGlyph ? `${step.toolGlyph} ` : '';
     return {
         tag: 'div',
-        icon: {
+        icon: step.toolGlyph ? undefined : {
             tag: 'standard_icon',
             token: step.iconToken,
             color: 'grey',
         },
         text: {
             tag: 'lark_md',
-            content: buildToolUseStepTitleMarkdown(step),
+            content: prefix + buildToolUseStepTitleMarkdown(step),
             text_size: 'notation',
         },
     };

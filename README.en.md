@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="./tests"><img src="https://img.shields.io/badge/tests%20%402026.12.14-626%20passed-2ea44f?style=flat-square" alt="626 tests passed for 2026.12.14"></a>
+  <a href="./tests"><img src="https://img.shields.io/badge/tests%20%402026.12.17-637%20passed-2ea44f?style=flat-square" alt="637 tests passed for 2026.12.17"></a>
   <a href="./src/tools/auth.js"><img src="https://img.shields.io/badge/plugin%20tools-1-6e7781?style=flat-square" alt="1 plugin tool: feishu_auth"></a>
   <img src="https://img.shields.io/badge/Feishu%20%2F%20Lark-channel-3370FF?style=flat-square" alt="Feishu / Lark channel">
   <a href="https://www.npmjs.com/package/@ousugo/openclaw-lark-2?activeTab=versions"><img src="https://img.shields.io/badge/downloads-npm%20stats-8A2BE2?style=flat-square" alt="View npm package download statistics"></a>
@@ -46,6 +46,7 @@
 
 Final cards can show the agent, model, provider and context usage. Set `channels.feishu.footer.runtimeIdentity` and `channels.feishu.footer.context` to `false` to hide both parts.
 
+- **Tool icons need no OpenClaw source changes.** When tool steps are visible, both progress and final cards use the [official Feishu plugin’s icon mapping](https://github.com/openclaw/openclaw/blob/v2026.12.13/extensions/feishu/src/reply-dispatcher.ts#L1455-L1459), such as 📖 for reading files, 🔎 for web searches and ✉️ for sending messages. Icons depend on the installed OpenClaw version. The plugin passes only the tool name, not its arguments or results, to `buildChannelProgressDraftLine` from `openclaw/plugin-sdk/channel-outbound`. If the helper is missing or returns no icon, the card keeps its native Feishu icon. `/verbose off` hides the steps and their icons.
 - **Multi-message streaming: check the events first.** No patch is needed if the runtime calls `onAssistantMessageStart(index)` for each assistant message and passes `{ kind: "final", assistantMessageIndex: index }` as the second argument to `deliver`. If either is missing, upgrade the runtime or fix any custom reply adapter to forward both. Change OpenClaw’s message-start and final-delivery code only if the core lacks these signals and you cannot upgrade. Use matching non-negative integers within a turn. Without start events, the plugin still uses text length and cannot reliably tell a shorter draft from a new message.
 - **Host-verified direct messages require an OpenClaw extension.** This repository ships only the [plugin adapter](./src/channel/verified-dm.js) and [interface](./src/channel/types.d.ts). `localVerifiedDm` is not a standard configuration key. Installing the plugin grants no Owner privileges. Without the extension, normal routing applies.
 
@@ -309,6 +310,16 @@ The `feishu-cli` skill carries the routing table; details come from `lark-cli <d
 ## Changelog
 
 <details open>
+<summary><b>2026.12.17</b> · 2026-12-17 · Tool icons on reply cards</summary>
+
+- Progress and final replies now show one consistent icon per tool step on the same card. Existing titles, status and detail settings are unchanged.
+- No new configuration is required. See [integration notes](#integration-notes-when-to-change-openclaw-source) for older hosts.
+
+**Tests:** All 637 plugin tests across 76 files passed with stock OpenClaw `2026.12.13`, including 11 new card tests. These checks cover card content, not live Feishu delivery.
+
+</details>
+
+<details>
 <summary><b>2026.12.14</b> · 2026-12-14 · Multi-message streaming, quoted replies and optional host verification</summary>
 
 - Update the original card by message index. Preserve earlier text across shorter drafts, repeated start events and silent continuations.

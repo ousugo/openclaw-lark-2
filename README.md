@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="./tests"><img src="https://img.shields.io/badge/tests%20%402026.12.14-626%20passed-2ea44f?style=flat-square" alt="626 tests passed for 2026.12.14"></a>
+  <a href="./tests"><img src="https://img.shields.io/badge/tests%20%402026.12.17-637%20passed-2ea44f?style=flat-square" alt="637 tests passed for 2026.12.17"></a>
   <a href="./src/tools/auth.js"><img src="https://img.shields.io/badge/plugin%20tools-1-6e7781?style=flat-square" alt="1 plugin tool: feishu_auth"></a>
   <img src="https://img.shields.io/badge/Feishu%20%2F%20Lark-channel-3370FF?style=flat-square" alt="Feishu / Lark channel">
   <a href="https://www.npmjs.com/package/@ousugo/openclaw-lark-2?activeTab=versions"><img src="https://img.shields.io/badge/downloads-npm%20stats-8A2BE2?style=flat-square" alt="View npm package download statistics"></a>
@@ -51,6 +51,7 @@
 
 **普通收发、引用回复、流式卡片和可选页脚无需修改 OpenClaw。** 在同一轮中，如果助手先解释、再调用工具、最后给出答案，插件会根据消息序号保留前文，用定稿替换对应的草稿。私聊引用不会被当成群话题。
 
+- **工具调用图标：无需修改 OpenClaw 源码。** 显示工具步骤时，进度卡和最终卡使用[官方飞书插件的图标映射](https://github.com/openclaw/openclaw/blob/v2026.12.13/extensions/feishu/src/reply-dispatcher.ts#L1455-L1459)，例如 📖 读取文件、🔎 搜索网页、✉️ 发送消息。图标由当前 OpenClaw 版本决定。插件只把工具名称传给 `openclaw/plugin-sdk/channel-outbound` 的 `buildChannelProgressDraftLine`，不传工具参数或结果。若宿主未提供该函数或未返回图标，则保留飞书原生图标。`/verbose off` 会连同工具步骤一起隐藏图标。
 - **多段流式回复：先检查事件。** 如果运行时在每条助手消息开始时调用 `onAssistantMessageStart(index)`，并在 `deliver` 的第二个参数中传入 `{ kind: "final", assistantMessageIndex: index }`，无需改动。若缺失，先升级运行时或修改自定义回复转发层，同时传递这两个信号。只有在核心本身不提供它们且无法升级时，才需修改 OpenClaw 的消息开始事件和最终回复派发逻辑。序号必须是同一轮内对应的非负整数。旧运行时没有开始事件时，插件仍按文本长度推测分段，无法可靠区分缩短的草稿和新消息。
 - **宿主验证的私聊：必须扩展 OpenClaw。** 本仓库只提供[插件适配器](./src/channel/verified-dm.js)和[接口定义](./src/channel/types.d.ts)。`localVerifiedDm` 不是官方配置项，安装插件不会授予 Owner 权限。没有该扩展时走普通消息流程。
 
@@ -320,6 +321,16 @@ openclaw plugins enable openclaw-lark-2 --accept-capabilities
 ## 更新日志
 
 <details open>
+<summary><b>2026.12.17</b> · 2026-12-17 · 工具调用图标</summary>
+
+- 进度和最终回复在同一张卡片上使用一致的工具图标，每步只显示一个图标。已有标题、状态和详情显示规则不变。
+- 无需新增配置。旧版宿主的兼容行为见[注意事项](#注意事项何时需要修改-openclaw-源码)。
+
+**验证**：使用官方 OpenClaw `2026.12.13`，76 个文件中的 637 项插件测试全部通过，包含 11 项新增卡片测试。测试检查卡片内容，不涉及真实飞书投递。
+
+</details>
+
+<details>
 <summary><b>2026.12.14</b> · 2026-12-14 · 多段流式回复、私聊引用与可选宿主验证</summary>
 
 - 按助手消息序号更新原卡，保留前文，修正草稿缩短、重复开始事件和静默续写时的显示。

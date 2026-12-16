@@ -145,6 +145,23 @@ function toTraceSource(step) {
         status: step.status,
     };
 }
+// Use the host's progress glyphs without passing tool arguments or replacing
+// the card's own redacted titles, status and detail rendering.
+let buildProgressLine;
+function resolveToolGlyph(toolName) {
+    if (!toolName?.trim()) return undefined;
+    if (buildProgressLine === undefined) {
+        try {
+            buildProgressLine = require("openclaw/plugin-sdk/channel-outbound").buildChannelProgressDraftLine ?? null;
+        } catch {
+            // Older hosts may not export the formatter. Keep the native icon.
+            buildProgressLine = null;
+        }
+    }
+    if (!buildProgressLine) return undefined;
+    const name = (0, reasoning_utils_1.normalizeToolName)(toolName);
+    return buildProgressLine({ event: 'item', itemKind: 'tool', name }, { toolIcons: true })?.icon;
+}
 function formatToolStep(source, options) {
     const descriptor = resolveToolDescriptor(source.toolName);
     const rawDetail = (descriptor ? extractDetailFromParams(source.params, descriptor) : undefined) ??
@@ -158,6 +175,7 @@ function formatToolStep(source, options) {
     return {
         title,
         detail,
+        toolGlyph: resolveToolGlyph(source.toolName),
         iconToken: descriptor?.iconToken ?? 'setting-inter_outlined',
         status,
         resultBlock,
